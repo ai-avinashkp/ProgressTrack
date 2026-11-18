@@ -16,7 +16,7 @@ Enforcement happens in three places, every time (see apps/core/mixins.py):
 Hiding a button is not enforcement. Only (1) is.
 """
 
-from apps.accounts.models import Role
+from apps.accounts.models import OWNER_ROLES, ROLE_RANK, Role
 from apps.projects.models import ASSIGNABLE_STATUSES
 from apps.tasks.models import CLOSED_STATUSES, TaskStatus, UpdateStatus
 
@@ -42,14 +42,46 @@ def is_manager(user):
     return _active(user) and user.role == Role.MANAGER
 
 
+def is_director(user):
+    return _active(user) and user.role == Role.DIRECTOR
+
+
+def oversees(user, other):
+    """A director over someone anywhere down their reporting line.
+
+    The whole chain, not just direct reports: a director's direct reports are
+    the managers, and following the work means seeing those managers' teams too.
+    """
+    return is_director(user) and other is not None and other.pk in user.reporting_chain_ids()
+
+
 def owns_project(user, project):
     """Accountable for the project, as opposed to merely working on it."""
     return _active(user) and project is not None and project.owner_id == user.pk
 
 
 def manages_project(user, project):
-    """May direct the work: the owner, or an administrator."""
-    return owns_project(user, project) or is_administrator(user)
+    """May direct the work: the owner, an administrator, or the director the
+    owner reports up to.
+
+    A director acting here is the manager-of-managers covering for, or
+    correcting, someone in their line — the same rights, one level up.
+    """
+    if owns_project(user, project) or is_administrator(user):
+        return True
+    return project is not None and oversees(user, project.owner)
+
+
+def _team_ids(user):
+    """Whose task assignments this user may follow, beyond projects they manage.
+
+    A manager follows their direct reports; a director, their whole line.
+    """
+    if is_director(user):
+        return user.reporting_chain_ids()
+    if is_manager(user):
+        return set(type(user).objects.filter(manager_id=user.pk).values_list("pk", flat=True))
+    return set()
 
 
 # ---------------------------------------------------------------------------
@@ -70,6 +102,8 @@ def can_view_project(user, project):
     if owns_project(user, project):
         return True
     if is_manager(user) and project.owner and project.owner.manager_id == user.pk:
+        return True
+    if oversees(user, project.owner):
         return True
     return project.is_member(user)
 
@@ -92,6 +126,41 @@ def can_archive_project(user, project):
         and user.has_perm("projects.archive_project")
         and manages_project(user, project)
     )
+
+
+def can_delete_project(user, project):
+    """Soft delete. Managers archive or cancel; removing work outright is a
+    director's or administrator's call."""
+    return (
+        _active(user)
+        and user.has_perm("projects.delete_project")
+        and manages_project(user, project)
+    )
+
+
+def can_set_project_owner(user, new_owner=None, project=None):
+    """Choose who is accountable for a project — at creation, or by handing it over.
+
+    With no `new_owner` this answers the actor question only ("may this person
+    see the owner field at all"). An administrator may hand any project to any
+    eligible owner; a director only within their own reporting line, so a
+    project can never be pushed out of their sight or pulled into it from a
+    different director's team.
+    """
+    if not (_active(user) and user.has_perm("projects.transfer_project")):
+        return False
+    if project is not None and not manages_project(user, project):
+        return False
+    if new_owner is None:
+        return True
+
+    if not (new_owner.is_active and new_owner.is_email_verified):
+        return False
+    if new_owner.role not in OWNER_ROLES:
+        return False
+    if is_administrator(user):
+        return True
+    return new_owner.pk == user.pk or oversees(user, new_owner)
 
 
 def can_assign_project(user, project, employee=None):
@@ -120,10 +189,13 @@ def can_assign_project(user, project, employee=None):
         return False
 
     # Rule 4 — only employees are assigned as team members. Putting a manager on
-    # a project as LEAD or REVIEWER is an administrator action, because it
-    # affects who is allowed to review whom.
+    # a project as LEAD or REVIEWER affects who is allowed to review whom, so it
+    # is an administrator's call — or a director's, for a manager in their own
+    # line, since arranging their managers is the job.
     if employee.role != Role.EMPLOYEE:
-        return is_administrator(user)
+        if is_administrator(user):
+            return True
+        return employee.role == Role.MANAGER and oversees(user, employee)
 
     return True
 
@@ -155,11 +227,10 @@ def can_view_task(user, task):
         return True
     if task.is_assigned_to(user):
         return True
-    # A manager may follow their direct reports' work.
-    if is_manager(user) and user.has_perm("tasks.view_team_tasks"):
-        return task.assignments.filter(
-            employee__manager_id=user.pk, unassigned_at__isnull=True
-        ).exists()
+    # A manager follows their direct reports' work; a director, their whole line.
+    team = _team_ids(user)
+    if team and user.has_perm("tasks.view_team_tasks"):
+        return task.assignments.filter(employee_id__in=team, unassigned_at__isnull=True).exists()
     return False
 
 
@@ -170,6 +241,14 @@ def can_create_task(user, project):
 def can_edit_task(user, task):
     return (
         _active(user) and user.has_perm("tasks.change_task") and manages_project(user, task.project)
+    )
+
+
+def can_delete_task(user, task):
+    """Soft delete — the task and its updates leave every list, but nothing is
+    destroyed, and an administrator can restore it."""
+    return (
+        _active(user) and user.has_perm("tasks.delete_task") and manages_project(user, task.project)
     )
 
 
@@ -326,6 +405,27 @@ def can_export_updates(user):
 # ---------------------------------------------------------------------------
 
 
+def can_view_users(user):
+    """The people directory with roles and reporting lines — administrators.
+
+    Managers and directors find people to put on projects through the
+    assignment form, which lists only who they may actually pick.
+    """
+    return _active(user) and user.has_perm("accounts.view_user")
+
+
+def can_create_user(user):
+    """Provisioning accounts is an administrator's job, as in every comparable
+    tool: managers add *existing* people to their projects, they do not mint
+    accounts (least privilege — architecture.md §6)."""
+    return _active(user) and user.has_perm("accounts.add_user")
+
+
+def can_edit_user(user, target):
+    """Name, job title, and reporting line. Role is separate: can_manage_roles."""
+    return _active(user) and target is not None and user.has_perm("accounts.change_user")
+
+
 def can_manage_roles(user, target=None):
     if not (_active(user) and user.has_perm("accounts.manage_roles")):
         return False
@@ -336,9 +436,30 @@ def can_manage_roles(user, target=None):
 
 
 def can_deactivate_user(user, target):
+    """Also governs reactivation: both decide whether someone may act at all."""
     if not (_active(user) and user.has_perm("accounts.deactivate_user")):
         return False
     return target.pk != user.pk
+
+
+def can_report_to(target, supervisor, target_role=None):
+    """Is `supervisor` a sensible line manager for `target`?
+
+    Not an actor check — it validates the shape of the org chart, so the
+    reporting chain that directors' visibility is built on stays a tree:
+    nobody reports to themselves, to an employee, to someone junior to them,
+    or to anyone already below them (which would form a cycle).
+    """
+    if supervisor is None:
+        return True
+    role = target_role or target.role
+    if target.pk is not None and supervisor.pk == target.pk:
+        return False
+    if not supervisor.is_active or supervisor.role == Role.EMPLOYEE:
+        return False
+    if ROLE_RANK[Role(supervisor.role)] < ROLE_RANK[Role(role)]:
+        return False
+    return target.pk is None or supervisor.pk not in target.reporting_chain_ids()
 
 
 def can_view_audit_log(user):
@@ -351,4 +472,4 @@ def can_view_employee_directory(user):
     Without someone able to see the arrivals, sign-ups sit invisible and never
     get assigned anything (§6.1).
     """
-    return _active(user) and (is_manager(user) or is_administrator(user))
+    return _active(user) and (is_manager(user) or is_director(user) or is_administrator(user))

@@ -5,10 +5,12 @@ Assignment is the only thing in the system that grants an employee visibility
 through here and leaves an audit trail.
 """
 
+from django.db import transaction
 from django.db.models import Case, Count, Q, When
 from django.utils.timezone import now
 
-from apps.accounts.models import Role, User
+from apps.accounts.models import OWNER_ROLES, Role, User
+from apps.core import policy
 from apps.core.models import AuditAction, record_audit
 
 from .models import ProjectAssignment
@@ -17,12 +19,21 @@ from .models import ProjectAssignment
 MAX_ALLOCATION_PERCENT = 100
 
 
-def assignable_employees(project):
+def _usable_people():
+    return User.objects.filter(is_active=True, email_verified_at__isnull=False)
+
+
+def assignable_employees(project, actor=None):
     """Candidates for a project's team.
 
     Doubles as the employee directory managers use to find new registrations —
     without somewhere for sign-ups to surface, open registration quietly fails
     (§6.1). Unassigned people are ordered first for exactly that reason.
+
+    Employees for everyone. Beyond that, exactly who policy.can_assign_project
+    rule 4 allows `actor` to add: any non-employee for an administrator, the
+    managers in their own line for a director. The form re-checks the policy on
+    submit; this only decides what renders.
 
     Already-assigned members are excluded rather than shown-and-rejected: an
     option that cannot be chosen has no business rendering (enforcement layer 2).
@@ -31,12 +42,15 @@ def assignable_employees(project):
         project=project, unassigned_at__isnull=True
     ).values("employee_id")
 
+    eligible = Q(role=Role.EMPLOYEE)
+    if policy.is_administrator(actor):
+        eligible = Q()
+    elif policy.is_director(actor):
+        eligible |= Q(role=Role.MANAGER, pk__in=actor.reporting_chain_ids())
+
     return (
-        User.objects.filter(
-            role=Role.EMPLOYEE,
-            is_active=True,
-            email_verified_at__isnull=False,
-        )
+        _usable_people()
+        .filter(eligible)
         .exclude(pk__in=already_on)
         .annotate(
             live_assignments=Count(
@@ -47,6 +61,85 @@ def assignable_employees(project):
         .annotate(is_unassigned=Case(When(live_assignments=0, then=0), default=1))
         .order_by("is_unassigned", "full_name")
     )
+
+
+def eligible_owners(actor):
+    """Who `actor` may make accountable for a project — the owner dropdown.
+
+    Mirrors policy.can_set_project_owner: anyone eligible for an administrator;
+    themselves plus the managers and directors below them for a director.
+    """
+    owners = _usable_people().filter(role__in=OWNER_ROLES)
+    if not policy.is_administrator(actor):
+        owners = owners.filter(pk__in={actor.pk, *actor.reporting_chain_ids()})
+    return owners.order_by("full_name")
+
+
+def change_owner(project, new_owner, actor, request=None):
+    """Hand a project over. Callers have passed can_set_project_owner."""
+    previous = project.owner
+    if previous.pk == new_owner.pk:
+        return False
+
+    project.owner = new_owner
+    project.save(update_fields=["owner", "updated_at"])
+    record_audit(
+        AuditAction.PROJECT_OWNER_CHANGED,
+        actor=actor,
+        target=project,
+        request=request,
+        previous=str(previous),
+        previous_id=str(previous.pk),
+        new=str(new_owner),
+        new_id=str(new_owner.pk),
+    )
+    return True
+
+
+@transaction.atomic
+def delete_project(project, actor, request=None):
+    """Soft-delete a project and its tasks, stamped with one shared timestamp.
+
+    The shared stamp is what lets a restore bring back exactly the tasks that
+    went with the project, and not ones deleted on their own earlier.
+    """
+    from apps.tasks.models import Task
+
+    stamp = now()
+    tasks = Task.objects.filter(project=project)
+    task_count = tasks.count()
+    tasks.update(deleted_at=stamp)
+    project.deleted_at = stamp
+    project.save(update_fields=["deleted_at"])
+
+    record_audit(
+        AuditAction.PROJECT_DELETED,
+        actor=actor,
+        target=project,
+        request=request,
+        tasks_deleted=task_count,
+    )
+    return task_count
+
+
+@transaction.atomic
+def restore_project(project, actor, request=None):
+    from apps.tasks.models import Task
+
+    if project.deleted_at is None:
+        return 0
+    restored = Task.all_objects.filter(project=project, deleted_at=project.deleted_at).update(
+        deleted_at=None
+    )
+    project.restore()
+    record_audit(
+        AuditAction.PROJECT_RESTORED,
+        actor=actor,
+        target=project,
+        request=request,
+        tasks_restored=restored,
+    )
+    return restored
 
 
 def current_allocation(employee):

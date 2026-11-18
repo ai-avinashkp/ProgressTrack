@@ -1,0 +1,16 @@
+Hi {{ user.full_name }},
+
+{{ invited_by.full_name }} created an Employee Project Progress account for you.
+Choose a password to finish setting it up:
+
+    {{ invite_url }}
+
+This link can be used once and expires in {{ expiry_hours }} hours. If it runs
+out, ask {{ invited_by.full_name }} to send a new one.
+
+{# ASCII only: see the note in verify_email.txt. #}
+Your account starts empty: projects and tasks appear once a manager assigns
+them to you.
+
+--
+Employee Project Progress

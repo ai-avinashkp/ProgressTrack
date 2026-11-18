@@ -18,14 +18,38 @@ class ScreenshotInline(admin.TabularInline):
 @admin.register(Task)
 class TaskAdmin(admin.ModelAdmin):
     inlines = [TaskAssignmentInline]
-    list_display = ["title", "project", "status", "priority", "progress_percent", "due_date"]
-    list_filter = ["status", "priority", "created_at"]
+    list_display = [
+        "title",
+        "project",
+        "status",
+        "priority",
+        "progress_percent",
+        "due_date",
+        "deleted_at",
+    ]
+    list_filter = ["status", "priority", "created_at", ("deleted_at", admin.EmptyFieldListFilter)]
     search_fields = ["title", "project__code"]
     autocomplete_fields = ["project", "milestone", "created_by"]
     readonly_fields = ["description_html", "created_at", "updated_at"]
+    actions = ["restore_selected"]
 
     def get_queryset(self, request):
         return Task.all_objects.all()
+
+    @admin.action(description="Restore selected deleted tasks")
+    def restore_selected(self, request, queryset):
+        from .services import restore_task
+
+        restored = sum(
+            restore_task(task, actor=request.user, request=request)
+            for task in queryset.filter(deleted_at__isnull=False).select_related("project")
+            if task.project.deleted_at is None
+        )
+        self.message_user(
+            request,
+            f"Restored {restored} task(s). Tasks of a deleted project come back by "
+            "restoring the project.",
+        )
 
 
 @admin.register(TaskUpdate)

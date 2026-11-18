@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Hand over from {{ target.full_name }}{% endblock %}
+
+{% block content %}
+  <h1>Hand over from {{ target.full_name }}</h1>
+  <p class="sub">
+    {{ target.full_name }} has {{ duties.reports|length }} direct report{{ duties.reports|length|pluralize }}
+    and owns {{ duties.projects|length }} project{{ duties.projects|length|pluralize }}.
+    Tick what moves. Use this when a vacancy is filled, to pass work on from an
+    interim cover; anything you leave unticked stays with {{ target.full_name }}.
+  </p>
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% include "partials/_form.html" %}
+    <button type="submit">Continue</button>
+    <a class="btn ghost" href="{% url 'accounts:user_edit' target.pk %}">Cancel</a>
+  </form>
+{% endblock %}

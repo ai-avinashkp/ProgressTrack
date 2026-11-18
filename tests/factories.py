@@ -22,6 +22,9 @@ from apps.tasks.models import (
 
 DEFAULT_PASSWORD = "TestPassw0rd!2026"
 
+#: Extra POST field that answers the "Are you sure?" step (apps/core/confirm.py).
+CONFIRM = {"confirmed": "1"}
+
 
 class UserFactory(factory.django.DjangoModelFactory):
     """A fully onboarded, verified employee.
@@ -50,6 +53,11 @@ class UserFactory(factory.django.DjangoModelFactory):
 class ManagerFactory(UserFactory):
     role = Role.MANAGER
     email = factory.Sequence(lambda n: f"manager{n}@example.com")
+
+
+class DirectorFactory(UserFactory):
+    role = Role.DIRECTOR
+    email = factory.Sequence(lambda n: f"director{n}@example.com")
 
 
 class AdminFactory(UserFactory):

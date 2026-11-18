@@ -21,6 +21,13 @@
         <a class="btn ghost" href="{% url 'projects:update' project.pk %}">Edit</a>
         <a class="btn ghost" href="{% url 'projects:status' project.pk %}">Status</a>
       {% endif %}
+      {% if can_delete %}
+        {% comment %} Posts without confirmed=1, so the view answers with the confirmation step. {% endcomment %}
+        <form method="post" action="{% url 'projects:delete' project.pk %}">
+          {% csrf_token %}
+          <button class="btn danger" type="submit">Delete</button>
+        </form>
+      {% endif %}
     </div>
   </div>
 
@@ -162,7 +169,7 @@
         No tasks on this project are assigned to you. Being on a project doesn't
         show you its other work.
       {% else %}
-        No tasks yet. Task management arrives in Phase 4.
+        No tasks yet.{% if can_edit %} Use <strong>New task</strong> to add the first one.{% endif %}
       {% endif %}
     </p>
   {% endif %}

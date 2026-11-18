@@ -17,6 +17,7 @@ from apps.projects.models import ProjectStatus
 from apps.tasks.models import TaskStatus, UpdateStatus
 from tests.factories import (
     AdminFactory,
+    DirectorFactory,
     ManagerFactory,
     ProjectFactory,
     TaskFactory,
@@ -570,12 +571,24 @@ VIEW_POLICIES = [
     "can_manage_roles",
     "can_view_audit_log",
     "can_view_employee_directory",
+    "can_view_users",
+    "can_create_user",
+    "can_set_project_owner",
 ]
+
+_MANAGER_ACTOR_POLICIES = {
+    "can_create_project",
+    "can_export_updates",
+    "can_view_employee_directory",
+}
 
 #: role -> the actor-only policies it should satisfy. Anything absent is denied.
 EXPECTED = {
     Role.EMPLOYEE: set(),
-    Role.MANAGER: {"can_create_project", "can_export_updates", "can_view_employee_directory"},
+    Role.MANAGER: _MANAGER_ACTOR_POLICIES,
+    # A manager's set plus handing projects over — and nothing under people
+    # management: directors arrange work, administrators provision accounts.
+    Role.DIRECTOR: _MANAGER_ACTOR_POLICIES | {"can_set_project_owner"},
     Role.ADMIN: set(VIEW_POLICIES),
 }
 
@@ -591,6 +604,7 @@ def test_actor_policy_matrix(policy_name, role):
     factories = {
         Role.EMPLOYEE: UserFactory,
         Role.MANAGER: ManagerFactory,
+        Role.DIRECTOR: DirectorFactory,
         Role.ADMIN: AdminFactory,
     }
     user = refetch(factories[role]())

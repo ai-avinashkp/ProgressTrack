@@ -14,6 +14,7 @@ from apps.tasks.services import (
     assignable_employees_for_task,
 )
 from tests.factories import (
+    CONFIRM,
     ManagerFactory,
     ProjectFactory,
     TaskFactory,
@@ -475,7 +476,9 @@ class TestTaskCreateAndAssignViews:
         task = TaskFactory(project=project)
         client.force_login(manager)
 
-        client.post(reverse("tasks:assign", args=[task.pk]), {"employee": str(employee.pk)})
+        client.post(
+            reverse("tasks:assign", args=[task.pk]), {"employee": str(employee.pk), **CONFIRM}
+        )
 
         assert task.is_assigned_to(employee)
 
@@ -485,7 +488,9 @@ class TestTaskCreateAndAssignViews:
         task = TaskFactory(project=project)
         client.force_login(manager)
 
-        client.post(reverse("tasks:assign", args=[task.pk]), {"employee": str(employee.pk)})
+        client.post(
+            reverse("tasks:assign", args=[task.pk]), {"employee": str(employee.pk), **CONFIRM}
+        )
 
         event = AuditEvent.objects.get(action=AuditAction.TASK_ASSIGNED)
         assert event.metadata["employee_id"] == str(employee.pk)
@@ -504,6 +509,7 @@ class TestTaskCreateAndAssignViews:
                 "employee": str(employee.pk),
                 "override_wip": "on",
                 "override_reason": "Production incident.",
+                **CONFIRM,
             },
         )
 
@@ -517,7 +523,7 @@ class TestTaskCreateAndAssignViews:
         assignment = assign_to_task(employee, task)
         client.force_login(manager)
 
-        client.post(reverse("tasks:unassign", args=[task.pk, assignment.pk]))
+        client.post(reverse("tasks:unassign", args=[task.pk, assignment.pk]), CONFIRM)
 
         assignment.refresh_from_db()
         assert assignment.unassigned_at is not None
@@ -529,7 +535,7 @@ class TestTaskCreateAndAssignViews:
         task = TaskFactory(project=project)
         assignment = assign_to_task(employee, task)
         client.force_login(manager)
-        client.post(reverse("tasks:unassign", args=[task.pk, assignment.pk]))
+        client.post(reverse("tasks:unassign", args=[task.pk, assignment.pk]), CONFIRM)
 
         client.force_login(employee)
 

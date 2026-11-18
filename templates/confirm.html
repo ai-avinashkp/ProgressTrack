@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% comment %}
+The "Are you sure?" step (apps/core/confirm.py). Posts back to the same URL
+with the original fields plus confirmed=1, so the view re-runs every check.
+{% endcomment %}
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+  <h1>{{ title }}</h1>
+  <p class="sub">{{ summary }}</p>
+
+  {% if consequences %}
+    <div class="alert{% if danger %} error{% endif %}">
+      <ul style="margin:0;padding-left:1.1rem">
+        {% for line in consequences %}<li>{{ line }}</li>{% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
+  <form method="post" action="{{ action_url }}">
+    {% csrf_token %}
+    {% for name, value in carried %}
+      <input type="hidden" name="{{ name }}" value="{{ value }}">
+    {% endfor %}
+    <input type="hidden" name="{{ confirm_field }}" value="1">
+    <button type="submit"{% if danger %} style="background:var(--err)"{% endif %}>{{ action_label }}</button>
+    <a class="btn ghost" href="{{ cancel_url }}">Cancel</a>
+  </form>
+{% endblock %}

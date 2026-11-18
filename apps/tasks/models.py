@@ -67,6 +67,19 @@ class TaskQuerySet(SoftDeleteQuerySet):
         if user.is_superuser or user.has_perm("tasks.view_all_tasks"):
             return self
 
+        if user.role == Role.DIRECTOR:
+            chain = user.reporting_chain_ids()
+            visible = Q(project__owner_id__in={user.pk, *chain}) | Q(
+                assignments__employee=user, assignments__unassigned_at__isnull=True
+            )
+            if user.has_perm("tasks.view_team_tasks"):
+                # Anyone down the line, wherever the work lives.
+                visible |= Q(
+                    assignments__employee_id__in=chain,
+                    assignments__unassigned_at__isnull=True,
+                )
+            return self.filter(visible).distinct()
+
         if user.role == Role.MANAGER:
             visible = Q(project__owner=user) | Q(
                 assignments__employee=user, assignments__unassigned_at__isnull=True
@@ -369,6 +382,10 @@ class TaskUpdateQuerySet(SoftDeleteQuerySet):
 
         if user.is_superuser or user.has_perm("tasks.view_all_updates"):
             return self
+
+        if user.role == Role.DIRECTOR:
+            scope = {user.pk, *user.reporting_chain_ids()}
+            return self.filter(Q(task__project__owner_id__in=scope) | Q(author=user)).distinct()
 
         if user.role == Role.MANAGER:
             return self.filter(Q(task__project__owner=user) | Q(author=user)).distinct()

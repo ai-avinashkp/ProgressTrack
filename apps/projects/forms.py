@@ -9,12 +9,17 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.utils.timezone import now
 
-from apps.accounts.models import Role, User
+from apps.accounts.models import User
 from apps.core import policy
 
 from .models import ASSIGNABLE_STATUSES, Milestone, Project, ProjectRepository, ProjectRole
 from .repos import validate_branch_name, validate_repo_url
-from .services import MAX_ALLOCATION_PERCENT, assignable_employees, current_allocation
+from .services import (
+    MAX_ALLOCATION_PERCENT,
+    assignable_employees,
+    current_allocation,
+    eligible_owners,
+)
 
 
 class ProjectForm(forms.ModelForm):
@@ -45,17 +50,32 @@ class ProjectForm(forms.ModelForm):
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.user = user
+        # Not `instance.pk`: UUID primary keys are assigned at construction, so
+        # an unsaved project already has one. _state.adding is what says "new".
+        self.is_new = self.instance._state.adding
+        #: The owner before this edit, so the view can confirm a hand-over.
+        self.original_owner = None if self.is_new else self.instance.owner
 
-        if policy.is_administrator(user):
-            # Only an administrator may hand a project to someone else.
+        if policy.can_set_project_owner(user):
+            # Administrators and directors may make someone else accountable —
+            # a director only within their own line (eligible_owners).
             self.fields["owner"] = forms.ModelChoiceField(
-                queryset=User.objects.filter(
-                    role__in=[Role.MANAGER, Role.ADMIN], is_active=True
-                ).order_by("full_name"),
-                help_text="The manager accountable for this project.",
+                queryset=eligible_owners(user),
+                initial=user.pk if self.is_new else self.instance.owner_id,
+                help_text="The person accountable for this project.",
             )
-            if self.instance.pk:
-                self.fields["owner"].initial = self.instance.owner_id
+
+    def clean_owner(self):
+        owner = self.cleaned_data["owner"]
+        project = None if self.is_new else self.instance
+        if not policy.can_set_project_owner(self.user, owner, project=project):
+            raise ValidationError("You cannot make this person the owner of this project.")
+        return owner
+
+    @property
+    def owner_changing(self):
+        new = self.cleaned_data.get("owner") if hasattr(self, "cleaned_data") else None
+        return bool(self.original_owner and new and new.pk != self.original_owner.pk)
 
     def clean_code(self):
         code = self.cleaned_data["code"].strip().upper()
@@ -72,10 +92,11 @@ class ProjectForm(forms.ModelForm):
     def save(self, commit=True):
         project = super().save(commit=False)
 
-        if "owner" in self.cleaned_data:
-            project.owner = self.cleaned_data["owner"]
-        elif not project.owner_id:
-            project.owner = self.user
+        # On edit, a change of owner goes through services.change_owner so it
+        # is audited; the view does that after confirmation. Here only a new
+        # project takes its owner from the form.
+        if not project.owner_id:
+            project.owner = self.cleaned_data.get("owner") or self.user
 
         if not project.created_by_id:
             project.created_by = self.user
@@ -122,8 +143,8 @@ class ProjectAssignmentForm(forms.Form):
         self.project = project
         self.actor = actor
         # Layer 2: the dropdown physically cannot offer someone who is already
-        # on the team, deactivated, unverified, or not an employee.
-        self.fields["employee"].queryset = assignable_employees(project)
+        # on the team, deactivated, unverified, or not someone this actor may add.
+        self.fields["employee"].queryset = assignable_employees(project, actor)
 
     def clean(self):
         cleaned = super().clean()

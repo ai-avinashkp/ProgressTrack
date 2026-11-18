@@ -3,7 +3,7 @@
 Build order. Each phase leaves the app runnable. Do not start a phase before its predecessor's
 "Done when" holds. Companion doc: [architecture.md](architecture.md).
 
-Last updated: 2026-07-31
+Last updated: 2026-11-18
 
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · **(D)** = decision needed first
 
@@ -14,7 +14,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · **(D)*
 **(D)** Resolve these before writing code — they're in [architecture.md §14](architecture.md#14-open-decisions):
 
 - [x] ~~Django 6.0 + Py 3.14 or 5.2 LTS + Py 3.13?~~ → **Django 5.2 LTS + Python 3.13.** `.python-version` repinned to `3.13`; `pyproject.toml` now declares `requires-python = ">=3.13,<3.14"` (the upper bound stops `uv` resolving onto 3.14 and breaking Django).
-- [x] ~~Redis on Windows: Docker / WSL2 / Memurai.~~ → **Docker.** `docker-compose.yml` is written; Redis only, app stays on the host.
+- [x] ~~Redis on Windows: Docker / WSL2 / Memurai.~~ → **Docker.** `docker-compose.yml` is written; Redis only, app stays on the host. *Superseded 2026-11-18: the project moved to WSL2, Redis is now a native systemd service and `docker-compose.yml` was deleted — see [architecture.md §3.1](architecture.md#31-dev-environment-ubuntu-2404-on-wsl2).*
 - [x] ~~Open self-registration vs admin-invite?~~ → **Open registration, zero default access.** Anyone can sign up; they land as `EMPLOYEE` and see *nothing* until a manager assigns them a project and tasks. Full rules in [architecture.md §6.1](architecture.md#61-registration-and-zero-default-access).
 
 Then:
@@ -298,6 +298,41 @@ POST javascript: repo URL    -> "must start with https://." , 0 rows stored
 
 ---
 
+## Phase 4c — Role hierarchy, people management, confirmations
+
+Added after Phase 4b, on request. Design and the research behind it:
+[architecture.md §6.2–6.4](architecture.md#62-directors-and-who-provisions-accounts-phase-4c).
+
+- [x] `Role.DIRECTOR` ("Director / Senior manager"); MANAGER relabelled "Manager / Lead". `ROLE_RANK`, `OWNER_ROLES`
+- [x] `User.reporting_chain_ids()` — recursive, cycle-safe; `deactivated_at` field
+- [x] `roles.py`: DIRECTOR = MANAGER + `transfer_project`, `delete_project`, `delete_task`. No `accounts.*` — provisioning stays with ADMIN
+- [x] Policy: `is_director`, `oversees`, `manages_project` covers a director's line; `can_set_project_owner`, `can_delete_project`, `can_delete_task`, `can_view_users`, `can_create_user`, `can_edit_user`, `can_report_to`; rule 4 lets a director put a line manager on a project — `policy.py` still **100%** (190 statements)
+- [x] `visible_to()` director branches for projects, tasks, updates — layers-agree test extended to directors
+- [x] Owner and assignee dropdowns narrowed to match the policy (`eligible_owners`, `assignable_employees(project, actor)`)
+- [x] **People page** (admin): list/filter, invite (inactive account + 72h set-password link), edit name/title/role/reporting line, resend invite, deactivate, reactivate
+- [x] **Offboarding hand-over**: successor required when the leaver has reports or projects, default = their own manager; **Hand over** moves chosen reports/projects (vacancy filled after interim cover); vacancy detection on People + admin dashboard
+- [x] **Confirmation step** (`apps/core/confirm.py`) on delete, unassign, take-off, close/cancel, unlink repo, role change, deactivate/reactivate, hand-over, and assignment
+- [x] Soft delete for projects (tasks go with it, one shared timestamp) and tasks; restore actions in the Django admin
+- [x] 13 new audit actions (user created/updated, invite sent, reporting line, owner change, deleted/restored, …)
+- [x] `seed_demo`: `director.mwangi@epp.local` over both managers
+- [x] Tests — 99 new across `test_hierarchy.py`, `test_people.py`, `test_confirmations.py`; existing action tests now answer the confirmation
+
+**Done when:** ✅ `ruff` clean · `check` clean · `makemigrations --check` clean · **529 tests** ·
+`policy.py` 100% · verified against the dev database: the director sees both demo projects and all
+10 tasks, gets the confirmation page on Delete (the owning manager gets 403), and deactivating Sam
+Rivera proposes the director as successor for 3 reports and 1 project.
+
+**Not built, deliberately:**
+
+- **Open tasks are not auto-reassigned on deactivation.** Who should take a piece of work is a
+  per-task call for that project's manager; the confirmation page counts them instead.
+- **No audit-log viewer yet** — still Phase 10. Every change above is recorded and visible in the
+  Django admin meanwhile.
+- **No in-app restore page.** Restore lives in the Django admin (staff only), which is enough for a
+  prototype and keeps the destructive-and-reversible surface small.
+
+---
+
 ## Phase 5 — UI shell (no Node)
 
 See [architecture.md §2.2](architecture.md#22-modern-ui-no-node--how). Nothing here touches npm.
@@ -377,8 +412,8 @@ The centerpiece feature.
 
 Redis can be wired earlier for caching; the worker lands here.
 
-- [ ] `docker compose up -d` — Redis healthy; logical DBs 0=broker, 1=results, 2=cache
-- [ ] Note the `noeviction` policy (docker-compose.yml): the cache errors rather than evicting once the 256mb cap is hit. Handle cache-set failures gracefully, or raise the cap.
+- [x] Native `redis-server` healthy (`redis-cli ping` → `PONG`); logical DBs 0=broker, 1=results, 2=cache
+- [ ] Note the `noeviction` policy (`/etc/redis/redis.conf.d/epp.conf`): the cache errors rather than evicting once the 256mb cap is hit. Handle cache-set failures gracefully, or raise the cap.
 - [ ] `config/celery.py` — app, autodiscovery, `acks_late`, retry/backoff defaults
 - [ ] `CELERY_TASK_ALWAYS_EAGER = True` in `settings/test.py`
 - [ ] Django cache + sessions on Redis db 2
@@ -389,7 +424,6 @@ Redis can be wired earlier for caching; the worker lands here.
 - [ ] `Notification` model + in-app bell (HTMX poll) + unread badge
 - [ ] Email fan-out through the console backend
 - [ ] Redis rate-limit counters wired into login / registration / reset / update submission
-- [ ] **Document the Windows worker command: `--pool=solo`** (prefork does not work on Windows)
 - [ ] Tests: eager-mode side effects; run each task twice to prove idempotency
 
 **Done when:** worker + beat run alongside `runserver`, and submitting an update produces a thumbnail plus a terminal-printed notification email.
@@ -420,7 +454,7 @@ Redis can be wired earlier for caching; the worker lands here.
 - [ ] Structured logging; separate security log
 - [ ] `≥80%` overall coverage, `100%` on `policy.py`
 - [ ] Fixture-based smoke test walking the full lifecycle
-- [ ] README: setup, run commands, Windows caveats, screenshots
+- [ ] README: setup, run commands, WSL caveats, screenshots
 - [ ] Update [architecture.md](architecture.md) to match what was actually built; log deviations as ADRs in `references/adr/`
 
 ---

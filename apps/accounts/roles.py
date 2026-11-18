@@ -48,14 +48,25 @@ MANAGER = [
     "reviews.view_updatereview",
 ]
 
-# Administrator / developer. Everything a manager can do, plus user and system
-# management. Note this is still an allowlist — an ADMIN is not is_superuser, so
-# a permission missing here is genuinely denied.
-ADMIN = [
+# Director / senior manager. Everything a manager can do, plus the oversight a
+# manager of managers needs: handing a project to another manager, and deleting
+# work outright rather than only cancelling it. *Where* they may do it — their
+# own reporting line, never the whole company — is decided by policy.py.
+# Deliberately absent: anything under accounts. Creating people and granting
+# roles stays with administrators (least privilege; see architecture.md §6).
+DIRECTOR = [
     *MANAGER,
+    "projects.transfer_project",
     "projects.delete_project",
-    "projects.view_all_projects",
     "tasks.delete_task",
+]
+
+# Administrator / developer. Everything a director can do, everywhere, plus user
+# and system management. Note this is still an allowlist — an ADMIN is not
+# is_superuser, so a permission missing here is genuinely denied.
+ADMIN = [
+    *DIRECTOR,
+    "projects.view_all_projects",
     "tasks.view_all_tasks",
     "tasks.view_all_updates",
     "accounts.add_user",
@@ -70,6 +81,7 @@ ADMIN = [
 ROLE_PERMISSIONS = {
     Role.EMPLOYEE: EMPLOYEE,
     Role.MANAGER: MANAGER,
+    Role.DIRECTOR: DIRECTOR,
     Role.ADMIN: ADMIN,
 }
 

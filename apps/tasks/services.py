@@ -186,6 +186,33 @@ def reopen_task(task, actor, reason="", request=None):
     return task
 
 
+def delete_task(task, actor, request=None):
+    """Soft delete. Updates and subtasks stay in the database untouched — the
+    append-only log is not rewritten, only taken out of view with its task."""
+    task.delete()
+    record_audit(
+        AuditAction.TASK_DELETED,
+        actor=actor,
+        target=task,
+        request=request,
+        project=task.project.code,
+    )
+
+
+def restore_task(task, actor, request=None):
+    if task.deleted_at is None:
+        return False
+    task.restore()
+    record_audit(
+        AuditAction.TASK_RESTORED,
+        actor=actor,
+        target=task,
+        request=request,
+        project=task.project.code,
+    )
+    return True
+
+
 def needs_estimate(task):
     """§7 task rule 7 — high-priority work without an estimate cannot be planned."""
     return task.priority in ESTIMATE_REQUIRED_PRIORITIES and task.estimated_hours is None

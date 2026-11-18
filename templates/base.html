@@ -2,7 +2,7 @@
 Minimal shell for Phase 1. The real UI — Tailwind, HTMX, Alpine — lands in
 Phase 5, which replaces the <style> block below with static/dist/app.css.
 Deliberately no CDN links, so the CSP planned in Phase 10 stays satisfiable.
-{% endcomment %}
+{% endcomment %}{% load policy_tags %}
 <!doctype html>
 <html lang="en">
 <head>
@@ -75,6 +75,8 @@ Deliberately no CDN links, so the CSP planned in Phase 10 stays satisfiable.
       {% if user.is_authenticated %}
         <a href="{% url 'tasks:mine' %}" style="font-weight:400">My tasks</a>
         <a href="{% url 'projects:list' %}" style="font-weight:400">Projects</a>
+        {% can "view_users" user as show_people %}
+        {% if show_people %}<a href="{% url 'accounts:user_list' %}" style="font-weight:400">People</a>{% endif %}
         <span class="muted">{{ user.full_name }} &middot; {{ user.get_role_display }}</span>
         <form method="post" action="{% url 'accounts:logout' %}">
           {% csrf_token %}

@@ -25,8 +25,17 @@ TOKEN_BYTES = 32
 
 class Role(models.TextChoices):
     EMPLOYEE = "EMPLOYEE", "Employee"
-    MANAGER = "MANAGER", "Manager"
+    MANAGER = "MANAGER", "Manager / Lead"
+    DIRECTOR = "DIRECTOR", "Director / Senior manager"
     ADMIN = "ADMIN", "Administrator / Developer"
+
+
+#: Seniority, for reporting-line checks only. Authorization never compares
+#: ranks — it asks apps/core/policy.py, which knows *what* each role may do.
+ROLE_RANK = {Role.EMPLOYEE: 0, Role.MANAGER: 1, Role.DIRECTOR: 2, Role.ADMIN: 3}
+
+#: Roles that can be accountable for a project.
+OWNER_ROLES = frozenset({Role.MANAGER, Role.DIRECTOR, Role.ADMIN})
 
 
 def validate_timezone(value):
@@ -110,6 +119,11 @@ class User(UUIDModel, AbstractBaseUser, PermissionsMixin):
     is_staff = models.BooleanField(default=False)
     email_verified_at = models.DateTimeField(null=True, blank=True)
 
+    # Set by an administrator. Distinguishes "switched off on purpose" from
+    # "never finished signing up" — both are is_active=False, but only the
+    # second may be activated by following an emailed link.
+    deactivated_at = models.DateTimeField(null=True, blank=True)
+
     date_joined = models.DateTimeField(default=now)
     last_login_ip = models.GenericIPAddressField(null=True, blank=True)
 
@@ -150,14 +164,44 @@ class User(UUIDModel, AbstractBaseUser, PermissionsMixin):
         return self.role == Role.MANAGER
 
     @property
+    def is_director(self):
+        return self.role == Role.DIRECTOR
+
+    @property
     def is_administrator(self):
         """Deliberately not named is_admin — that reads as is_staff."""
         return self.role == Role.ADMIN
 
+    @property
+    def is_deactivated(self):
+        return self.deactivated_at is not None
+
+    @property
+    def is_pending_invite(self):
+        """Created by an administrator, password not yet set."""
+        return not self.is_email_verified and not self.is_deactivated
+
+    def reporting_chain_ids(self):
+        """IDs of everyone below this user in the reporting line, at any depth.
+
+        Walked breadth-first over `manager`, one query per level. The `seen` set
+        makes it terminate even if bad data ever forms a cycle — the forms
+        prevent one, but the admin and raw SQL do not.
+        """
+        seen = set()
+        frontier = {self.pk}
+        while frontier:
+            below = set(User.objects.filter(manager_id__in=frontier).values_list("pk", flat=True))
+            frontier = below - seen - {self.pk}
+            seen |= frontier
+        return seen
+
     def mark_email_verified(self):
-        """Verification is what activates the account."""
+        """Verification is what activates the account — unless an administrator
+        switched it off, which an emailed link must never undo."""
         self.email_verified_at = now()
-        self.is_active = True
+        if not self.is_deactivated:
+            self.is_active = True
         self.save(update_fields=["email_verified_at", "is_active"])
 
 
@@ -219,22 +263,29 @@ class BaseToken(UUIDModel, models.Model):
         return hashlib.sha256(raw.encode()).hexdigest()
 
     @classmethod
-    def issue(cls, user, ip=None):
+    def issue(cls, user, ip=None, hours=None):
         """Create a token and return (instance, raw_token).
 
         Any outstanding tokens of this type are invalidated first, so a fresh
         request always supersedes an old link that may have been forwarded.
+        `hours` overrides the lifetime — an invitation waits longer for its
+        recipient than a reset the user asked for a minute ago.
         """
-        cls.objects.filter(user=user, used_at__isnull=True).update(used_at=now())
+        cls.revoke_all(user)
 
         raw = secrets.token_urlsafe(TOKEN_BYTES)
         instance = cls.objects.create(
             user=user,
             token_hash=cls.hash_token(raw),
-            expires_at=now() + timedelta(hours=cls.lifetime_hours),
+            expires_at=now() + timedelta(hours=hours or cls.lifetime_hours),
             requested_ip=ip,
         )
         return instance, raw
+
+    @classmethod
+    def revoke_all(cls, user):
+        """Burn every outstanding token — e.g. when the account is deactivated."""
+        return cls.objects.filter(user=user, used_at__isnull=True).update(used_at=now())
 
     @classmethod
     def verify(cls, raw):

@@ -93,11 +93,23 @@ class SoftDeleteModel(models.Model):
 
 
 class AuditAction(models.TextChoices):
+    USER_CREATED = "USER_CREATED", "User created"
+    INVITE_SENT = "INVITE_SENT", "Invitation sent"
+    USER_UPDATED = "USER_UPDATED", "User details changed"
     ROLE_CHANGED = "ROLE_CHANGED", "Role changed"
+    REPORTING_LINE_CHANGED = "REPORTING_LINE_CHANGED", "Reporting line changed"
     USER_DEACTIVATED = "USER_DEACTIVATED", "User deactivated"
+    USER_REACTIVATED = "USER_REACTIVATED", "User reactivated"
     PROJECT_ASSIGNED = "PROJECT_ASSIGNED", "Employee assigned to project"
     PROJECT_UNASSIGNED = "PROJECT_UNASSIGNED", "Employee removed from project"
     PROJECT_STATUS_CHANGED = "PROJECT_STATUS_CHANGED", "Project status changed"
+    PROJECT_OWNER_CHANGED = "PROJECT_OWNER_CHANGED", "Project handed to a new owner"
+    PROJECT_DELETED = "PROJECT_DELETED", "Project deleted"
+    PROJECT_RESTORED = "PROJECT_RESTORED", "Project restored"
+    REPOSITORY_UNLINKED = "REPOSITORY_UNLINKED", "Repository unlinked"
+    TASK_DELETED = "TASK_DELETED", "Task deleted"
+    TASK_RESTORED = "TASK_RESTORED", "Task restored"
+    SUBTASK_DELETED = "SUBTASK_DELETED", "Subtask removed"
     TASK_ASSIGNED = "TASK_ASSIGNED", "Task assigned"
     TASK_UNASSIGNED = "TASK_UNASSIGNED", "Task unassigned"
     TASK_STATUS_CHANGED = "TASK_STATUS_CHANGED", "Task status changed"

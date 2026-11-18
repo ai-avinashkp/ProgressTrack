@@ -11,10 +11,12 @@ from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils.timezone import now
 from django.views.decorators.http import require_http_methods
 
 from apps.core import policy
+from apps.core.confirm import confirmation_page, is_confirmed
 from apps.core.mixins import deny, policy_required
 from apps.core.models import AuditAction, record_audit
 from apps.projects.models import Project
@@ -29,12 +31,21 @@ from .forms import (
     TaskForm,
     TaskStatusForm,
 )
-from .models import CLOSED_STATUSES, Subtask, SubtaskStatus, Task, TaskAssignment
+from .models import (
+    CLOSED_STATUSES,
+    WIP_STATUSES,
+    Subtask,
+    SubtaskStatus,
+    Task,
+    TaskAssignment,
+    TaskStatus,
+)
 from .services import (
     active_task_count,
     allowed_transitions_for,
     assign_task,
     change_status,
+    delete_task,
     group_by_status,
     needs_estimate,
     reopen_task,
@@ -104,6 +115,7 @@ def task_detail(request, task):
             "can_edit": policy.can_edit_task(request.user, task),
             "can_assign": policy.can_assign_task(request.user, task),
             "can_reopen": policy.can_reopen_task(request.user, task),
+            "can_delete": policy.can_delete_task(request.user, task),
             "transitions": sorted(allowed_transitions_for(task, request.user)),
             "needs_estimate": needs_estimate(task),
             "updates": task.updates.select_related("author").order_by("-created_at")[:10],
@@ -166,6 +178,24 @@ def task_assign(request, task):
 
     if request.method == "POST" and form.is_valid():
         employee = form.cleaned_data["employee"]
+
+        if not is_confirmed(request):
+            active_after = active_task_count(employee) + (1 if task.status in WIP_STATUSES else 0)
+            return confirmation_page(
+                request,
+                title=f"Assign “{task.title}” to {employee.full_name}?",
+                summary=f"{employee.full_name} takes on this task in {task.project.code}.",
+                consequences=[
+                    "They can open this task and post updates on it straight away.",
+                    f"They will have {active_after} task{'s' if active_after != 1 else ''} "
+                    f"in progress (limit {wip_limit()})."
+                    + ("" if active_after <= wip_limit() else " Your override will be recorded."),
+                ],
+                action_label="Assign task",
+                cancel_url=reverse("tasks:detail", args=[task.pk]),
+                danger=False,
+            )
+
         try:
             assign_task(
                 task=task,
@@ -207,6 +237,21 @@ def task_unassign(request, pk, assignment_pk):
 
     assignment = get_object_or_404(TaskAssignment.objects.filter(task=task), pk=assignment_pk)
 
+    if assignment.is_active and not is_confirmed(request):
+        name = assignment.employee.full_name
+        return confirmation_page(
+            request,
+            title=f"Take {name} off “{task.title}”?",
+            summary=f"{name} stops holding this task.",
+            consequences=[
+                "They can no longer open it or post updates on it.",
+                "They stay on the project team, and keep any other tasks.",
+                "Their past updates stay on the record.",
+            ],
+            action_label="Take off task",
+            cancel_url=reverse("tasks:detail", args=[task.pk]),
+        )
+
     if unassign_task(assignment, actor=request.user, request=request):
         messages.success(
             request,
@@ -231,7 +276,26 @@ def task_status(request, task):
     form = TaskStatusForm(request.POST or None, task=task, user=request.user)
 
     if request.method == "POST" and form.is_valid():
-        change_status(task, form.cleaned_data["status"], actor=request.user, request=request)
+        new_status = TaskStatus(form.cleaned_data["status"])
+        if new_status in CLOSED_STATUSES and not is_confirmed(request):
+            # Done and Cancelled both close the task: no new assignees, no status
+            # changes, and only a manager's reopen brings it back.
+            return confirmation_page(
+                request,
+                title=f"Mark “{task.title}” as {new_status.label}?",
+                summary=f"The task moves from {task.get_status_display()} to {new_status.label}.",
+                consequences=[
+                    "It closes: nobody can be assigned to it and its status is frozen.",
+                    "Cancelled tasks also stop accepting updates."
+                    if new_status == TaskStatus.CANCELLED
+                    else "",
+                    "A manager can reopen it later, with a reason.",
+                ],
+                action_label=f"Mark as {new_status.label}",
+                cancel_url=reverse("tasks:detail", args=[task.pk]),
+                danger=new_status == TaskStatus.CANCELLED,
+            )
+        change_status(task, new_status, actor=request.user, request=request)
         messages.success(request, f"Task is now {task.get_status_display()}.")
         return redirect("tasks:detail", pk=task.pk)
 
@@ -391,10 +455,61 @@ def subtask_delete(request, pk):
         deny(request, "can_manage_subtasks", subtask)
 
     task = subtask.task
+
+    if not is_confirmed(request):
+        return confirmation_page(
+            request,
+            title=f"Remove “{subtask.title}”?",
+            summary=f"The subtask comes off the checklist for “{task.title}”.",
+            consequences=[
+                "The task's progress is recounted without it.",
+                "Any write-up on it is lost from view." if subtask.completion_md else "",
+            ],
+            action_label="Remove subtask",
+            cancel_url=reverse("tasks:detail", args=[task.pk]),
+        )
+
     subtask.delete()  # soft; the signal recalculates progress
     task.recalculate_progress()
+    record_audit(
+        AuditAction.SUBTASK_DELETED,
+        actor=request.user,
+        target=subtask,
+        request=request,
+        task=task.title,
+    )
     messages.info(request, "Subtask removed.")
     return redirect("tasks:detail", pk=task.pk)
+
+
+@login_required
+@policy_required(policy.can_delete_task, model=Task)
+@require_http_methods(["POST"])
+def task_delete(request, task):
+    """Soft delete, behind a confirmation. An administrator can restore it."""
+    if not is_confirmed(request):
+        holders = task.active_assignments().count()
+        updates = task.updates.count()
+        return confirmation_page(
+            request,
+            title=f"Delete “{task.title}”?",
+            summary=f"The task is removed from {task.project.code} for everyone.",
+            consequences=[
+                f"The {holders} people holding it lose access." if holders else "",
+                f"Its {updates} update{'s' if updates != 1 else ''} are hidden with it, not erased."
+                if updates
+                else "",
+                "An administrator can restore it.",
+                "Consider marking it Cancelled instead if the work was simply dropped.",
+            ],
+            action_label="Delete task",
+            cancel_url=reverse("tasks:detail", args=[task.pk]),
+        )
+
+    project = task.project
+    delete_task(task, actor=request.user, request=request)
+    messages.success(request, f"Deleted “{task.title}”. An administrator can restore it.")
+    return redirect("projects:detail", pk=project.pk)
 
 
 @login_required

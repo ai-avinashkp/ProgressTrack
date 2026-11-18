@@ -18,10 +18,24 @@ ADMINISTRATOR / DEVELOPER
   Email     admin@epp.local
   Name      Ada Okonkwo
   Title     Platform Developer
-  Access    Everything: all projects and tasks, user + role management,
-            the audit log, and the Django admin (is_staff=True).
-            NOTE: role ADMIN is an allowlist, not a superuser. A permission
-            missing from apps/accounts/roles.py is genuinely denied.
+  Access    Everything: all projects and tasks, the People page (add people,
+            set roles and reporting lines, deactivate with hand-over), the
+            audit log, and the Django admin (is_staff=True), where deleted
+            projects and tasks are restored.
+            Cannot change their own role or deactivate themselves.
+
+
+DIRECTOR / SENIOR MANAGER
+-------------------------
+  Email     director.mwangi@epp.local
+  Name      Grace Mwangi
+  Title     Head of Delivery
+  Reports   Sam Rivera, Wei Chen (and, through them, all six employees)
+  Access    Everything a manager can do, on every project owned anywhere
+            down their line - plus hand a project to another manager in their
+            line, put a manager on a project as lead, and delete projects or
+            tasks (soft; an admin can restore). Sees their whole line's tasks.
+            Cannot add people or change roles - that stays with the admin.
 
 
 MANAGERS
@@ -115,7 +129,7 @@ Three things employees cannot do, by design:
 
 RECREATING THESE ACCOUNTS
 -------------------------
-  docker compose up -d                          # Redis first, or login 500s
+  redis-cli ping                                # PONG first, or login 500s
   uv run python manage.py migrate
   uv run python manage.py seed_demo             # idempotent
   uv run python manage.py seed_demo --reset     # wipe @epp.local users first

@@ -160,7 +160,7 @@ MEDIA_ROOT = BASE_DIR / "media"
 # ---------------------------------------------------------------------------
 # Redis / Celery
 # ---------------------------------------------------------------------------
-# Runs in Docker (docker-compose.yml). Logical DBs: 0 broker, 1 results, 2 cache.
+# Native redis-server (systemd). Logical DBs: 0 broker, 1 results, 2 cache.
 
 REDIS_URL = env("REDIS_URL", default="redis://127.0.0.1:6379")
 

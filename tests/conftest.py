@@ -2,6 +2,7 @@ import pytest
 
 from tests.factories import (
     AdminFactory,
+    DirectorFactory,
     ManagerFactory,
     UnverifiedUserFactory,
     UserFactory,
@@ -23,6 +24,11 @@ def employee(db):
 @pytest.fixture
 def manager(db):
     return ManagerFactory()
+
+
+@pytest.fixture
+def director(db):
+    return DirectorFactory()
 
 
 @pytest.fixture

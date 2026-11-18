@@ -11,6 +11,7 @@ urlpatterns = [
     path("<uuid:pk>/edit/", views.task_update, name="update"),
     path("<uuid:pk>/status/", views.task_status, name="status"),
     path("<uuid:pk>/reopen/", views.task_reopen, name="reopen"),
+    path("<uuid:pk>/delete/", views.task_delete, name="delete"),
     path("<uuid:pk>/assign/", views.task_assign, name="assign"),
     path("<uuid:pk>/unassign/<uuid:assignment_pk>/", views.task_unassign, name="unassign"),
     path("<uuid:pk>/branch/", views.task_branch, name="branch"),

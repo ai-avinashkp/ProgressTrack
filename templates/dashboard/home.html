@@ -19,18 +19,54 @@
       </p>
     </div>
 
-  {% elif user.is_manager or user.is_administrator %}
+  {% else %}
     <div class="stack">
+      {% if vacancy_count %}
+        <div class="alert error">
+          <strong>{{ vacancy_count }}</strong> item{{ vacancy_count|pluralize }} belong to someone
+          who can no longer act. <a href="{% url 'accounts:user_list' %}">Hand them over</a>.
+        </div>
+      {% endif %}
+
       <div class="alert">
         <p style="margin:0 0 .5rem"><strong>{{ unassigned_employee_count }}</strong>
           verified employee{{ unassigned_employee_count|pluralize }} registered.</p>
         <p style="margin:0" class="muted">
-          Project and task assignment arrive in Phases 3 and 4. Until an employee is
-          assigned, they see nothing.
+          Until an employee is assigned to a project, they see nothing.
+          Add people from a project's page.
         </p>
       </div>
+
+      {% if user.is_director %}
+        <h2 style="font-size:1.1rem;margin-bottom:.25rem">Your line</h2>
+        <p class="muted" style="margin-top:0">
+          {{ chain_size }} people report up to you, through
+          {{ team_managers|length }} manager{{ team_managers|length|pluralize }}:
+          {% for m in team_managers %}{{ m.full_name }}{% if not forloop.last %}, {% endif %}{% empty %}none yet{% endfor %}.
+        </p>
+        {% if chain_projects %}
+          <table>
+            <thead><tr><th>Project</th><th>Owner</th><th>Status</th></tr></thead>
+            <tbody>
+              {% for p in chain_projects %}
+                <tr>
+                  <td><a href="{% url 'projects:detail' p.pk %}">{{ p.code }}</a> {{ p.name }}</td>
+                  <td class="muted">{{ p.owner.full_name }}</td>
+                  <td><span class="pill">{{ p.get_status_display }}</span></td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        {% else %}
+          <p class="muted">No projects in your line yet.</p>
+        {% endif %}
+      {% endif %}
+
       {% if user.is_administrator %}
-        <p class="help"><a href="{% url 'admin:index' %}">Django admin</a></p>
+        <p class="help">
+          <a href="{% url 'accounts:user_list' %}">People</a> &middot;
+          <a href="{% url 'admin:index' %}">Django admin</a> (restore deleted projects and tasks there)
+        </p>
       {% endif %}
     </div>
   {% endif %}

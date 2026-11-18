@@ -1,8 +1,8 @@
 """Celery application.
 
-Run on Windows with --pool=solo; the default prefork pool does not work there.
+Run from the repo root, with Redis up:
 
-    uv run celery -A config worker -l info --pool=solo
+    uv run celery -A config worker -l info
     uv run celery -A config beat -l info
 """
 

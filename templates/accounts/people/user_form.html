@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}{% if target %}{{ target.full_name }}{% else %}Add person{% endif %}{% endblock %}
+
+{% block content %}
+  {% if target %}
+    <h1>{{ target.full_name }}</h1>
+    <p class="sub">{{ target.email }} &middot; {{ target.get_role_display }}
+      {% if target.is_deactivated %}<span class="pill warn">Deactivated</span>{% endif %}</p>
+  {% else %}
+    <h1>Add person</h1>
+    <p class="sub">They'll get an email to set their password. Until a manager assigns
+      them work, they see no projects and no tasks.</p>
+  {% endif %}
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% include "partials/_form.html" %}
+    <button type="submit">{% if target %}Save{% else %}Send invitation{% endif %}</button>
+    <a class="btn ghost" href="{% url 'accounts:user_list' %}">Cancel</a>
+  </form>
+
+  {% if target %}
+    {% if target.pk == user.pk %}
+      <p class="help" style="margin-top:1rem">You can't change your own role or deactivate yourself.
+        Another administrator has to.</p>
+    {% endif %}
+
+    <h2 style="font-size:1.05rem;margin-top:2.5rem">Responsibilities</h2>
+    <ul class="muted" style="padding-left:1.1rem">
+      <li>{{ duties.reports|length }} direct report{{ duties.reports|length|pluralize }}
+        {% for r in duties.reports %}{% if forloop.first %}: {% endif %}{{ r.full_name }}{% if not forloop.last %}, {% endif %}{% endfor %}</li>
+      <li>{{ duties.projects|length }} project{{ duties.projects|length|pluralize }} owned
+        {% for p in duties.projects %}{% if forloop.first %}: {% endif %}{{ p.code }}{% if not forloop.last %}, {% endif %}{% endfor %}</li>
+      <li>{{ duties.open_tasks }} open task{{ duties.open_tasks|pluralize }} held</li>
+    </ul>
+
+    <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:1rem">
+      {% if duties.reports or duties.projects %}
+        <a class="btn ghost" href="{% url 'accounts:user_handover' target.pk %}">Hand over responsibilities</a>
+      {% endif %}
+      {% if can_deactivate and not target.is_deactivated %}
+        <a class="btn danger" href="{% url 'accounts:user_deactivate' target.pk %}">Deactivate</a>
+      {% endif %}
+    </div>
+  {% endif %}
+{% endblock %}

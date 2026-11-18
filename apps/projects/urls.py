@@ -10,6 +10,7 @@ urlpatterns = [
     path("<uuid:pk>/", views.project_detail, name="detail"),
     path("<uuid:pk>/edit/", views.project_update, name="update"),
     path("<uuid:pk>/status/", views.project_status, name="status"),
+    path("<uuid:pk>/delete/", views.project_delete, name="delete"),
     path("<uuid:pk>/assign/", views.project_assign, name="assign"),
     path(
         "<uuid:pk>/unassign/<uuid:assignment_pk>/",

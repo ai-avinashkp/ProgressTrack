@@ -34,7 +34,7 @@ Authentication is **email + password** (no usernames). For the prototype, email 
 | Python | **3.13** (pinned in `.python-version`) | Highest version Django 5.2 LTS officially supports. See §2.1 |
 | Framework | **Django 5.2 LTS** | Long support window, widest third-party package compatibility. See §2.1 |
 | Database | **SQLite** (WAL mode) | Prototype scope; schema stays Postgres-portable (see §5.6) |
-| Broker + cache | **Redis 7**, in **Docker** | Celery broker, Celery result backend, Django cache, rate-limit counters. See §3.1 |
+| Broker + cache | **Redis 7**, native systemd service | Celery broker, Celery result backend, Django cache, rate-limit counters. See §3.1 |
 | Async work | **Celery 5** + **celery-beat** | Thumbnails, email, digests, overdue sweeps |
 | Email (prototype) | `django.core.mail.backends.console.EmailBackend` | "Terminal-based backend" — prints the full message to stdout |
 | Templating | Django templates + **HTMX** + **Alpine.js** | Server-rendered; partial updates without an SPA |
@@ -74,44 +74,37 @@ All three JS/CSS libraries are **vendored into `static/vendor/`**, not loaded fr
 ## 3. Runtime topology
 
 ```
-                 ── host (uv run) ─────────────────┐   ── docker ────────┐
-                        ┌─────────────────────────┐ │                    │
-   Browser ─── HTTP ───▶│ Django (runserver/WSGI) │ │                    │
-   (HTMX)               │ gunicorn or waitress    │ │                    │
-                        └──┬──────────────┬───────┘ │                    │
-                           │              │         │                    │
-                   ORM     │              │ enqueue / cache              │
-                           ▼              │         │  ▼                 │
-                    ┌────────────┐        └────────────▶┌──────────┐     │
-                    │  SQLite    │                   │  │  Redis   │◀──┐ │
-                    │  (WAL)     │                   │  │ db 0/1/2 │   │ │
-                    └────────────┘                   │  │  :6379   │   │ │
-                           ▲                         │  └────┬─────┘   │ │
-                           │              ┌──────────────────┘         │ │
-                           │              │ consume │                  │ │
-                           │              ▼         │                  │ │
-                           │        ┌──────────────┐│                  │ │
-                           └────────│ Celery worker│┼──▶ MEDIA_ROOT     │ │
-                             ORM    │ (solo pool)  ││    thumbnails     │ │
-                                    └──────────────┘│                   │ │
-                                    ┌──────────────┐│                   │ │
-                                    │ Celery beat  │┼───────────────────┘ │
-                                    │ (scheduler)  ││                     │
-                                    └──────────────┘│                     │
-                 ─────────────────────────────────┘ └─────────────────────┘
+                 ┌─ Ubuntu 24.04 (WSL2) ────────────────────────────────────┐
+                 │  ┌─────────────────────────┐                             │
+ Browser ─ HTTP ─┼─▶│ Django (runserver/WSGI) │                             │
+ (HTMX)          │  └────┬─────────────┬──────┘                             │
+                 │   ORM │             │ enqueue / cache                    │
+                 │       ▼             ▼                                    │
+                 │  ┌──────────┐  ┌──────────────┐   systemd service        │
+                 │  │ SQLite   │  │ Redis 7      │   127.0.0.1:6379 only    │
+                 │  │ (WAL)    │  │ db 0 / 1 / 2 │   AOF on, noeviction     │
+                 │  └──────────┘  └──┬────────▲──┘                          │
+                 │      ▲   consume  │        │ schedule                    │
+                 │  ORM │            ▼        │                             │
+                 │      │  ┌──────────────┐  ┌─────────────┐                │
+                 │      └──│ Celery worker│  │ Celery beat │                │
+                 │         └───────┬──────┘  └─────────────┘                │
+                 │                 └──▶ media/ (screenshots, thumbnails)    │
+                 └──────────────────────────────────────────────────────────┘
 ```
 
-Only Redis is containerized (`docker compose up -d`). Everything else runs on the host under `uv run`.
+Nothing is containerized. Redis is a system service; Django, the worker, and beat run under `uv run`.
 
 Redis logical DBs: `0` = Celery broker, `1` = Celery results, `2` = Django cache/sessions/rate limits.
 
-### 3.1 Windows notes (this is a Windows dev box)
+### 3.1 Dev environment (Ubuntu 24.04 on WSL2)
 
 Real constraints, not hypotheticals:
 
-- **Redis has no official Windows build** — so it runs in **Docker**. Decided; see `docker-compose.yml` at the repo root. `docker compose up -d` starts it; the container is `epp-redis`, bound to `127.0.0.1:6379` only, with AOF persistence in a named volume so queued Celery tasks survive a restart. WSL2 and Memurai were the alternatives and are not used.
-  Only infrastructure is containerized. Django, the Celery worker, and beat all run on the host under `uv run` — the app reloads faster, the debugger attaches directly, and there is no bind-mount/file-watching friction on Windows. Containerizing the app itself is a deployment concern, deferred to §12.
-- **Celery's default `prefork` pool does not work on Windows.** Run the worker with `--pool=solo` (single task at a time, fine for a prototype) or `--pool=threads -c 4`. Put this in the documented run command so it is never forgotten.
+- **The project moved from native Windows to WSL2 on 2026-11-18.** Originally Redis ran in Docker because it has no official Windows build, and the Celery worker needed `--pool=solo` because `prefork` does not work on Windows. Under Linux neither constraint exists, so Docker was dropped and the worker uses Celery's default pool.
+- **Redis is the `redis-server` systemd service**, bound to `127.0.0.1:6379` only. Project settings live in `/etc/redis/redis.conf.d/epp.conf`: `appendonly yes` + `appendfsync everysec` so queued Celery tasks survive a restart, and `maxmemory 256mb` + `noeviction` so a full Redis errors rather than silently dropping a queued task. Setup commands are in the README.
+- **Nothing is containerized.** Django, the Celery worker, and beat all run under `uv run` — the app reloads fast and the debugger attaches directly. Containerizing the app is a deployment concern, deferred to §12.
+- **The repo must live on the Linux filesystem** (`~/projects/...`). Files under `/mnt/c` or `/mnt/d` cross the Windows boundary on every access — several times slower, and inotify-based reloaders miss changes.
 - **SQLite + concurrent writers.** The web process and the Celery worker both write. Enable WAL and set a busy timeout (§5.6), and keep worker DB writes short.
 
 ---
@@ -122,7 +115,6 @@ Real constraints, not hypotheticals:
 App-EmployeeProjectProgress/
 ├── .claude/                     # ALL Claude Code state lives here (§13)
 ├── references/                  # architecture.md, todo.md, ADRs
-├── docker-compose.yml           # Redis only — app runs on the host (§3.1)
 ├── bin/                         # tailwindcss standalone binary (gitignored)
 ├── config/                      # the Django "project" package
 │   ├── settings/
@@ -313,6 +305,7 @@ Declared in each model's `Meta.permissions`, beyond the default add/change/delet
 - `view_all_projects` — see projects you do not own or belong to
 - `archive_project`
 - `change_project_status`
+- `transfer_project` — hand a project to a different owner (director, admin)
 
 **tasks.Task**
 - `assign_task`
@@ -347,25 +340,33 @@ Enforced in three places, every time: the **view** (via a `PolicyRequiredMixin` 
 
 ### Role capability matrix
 
-| Capability | Employee | Manager | Admin/Dev |
-|---|:--:|:--:|:--:|
-| Register / verify email / login | ✅ | ✅ | ✅ |
-| View projects they're assigned to | ✅ | ✅ | ✅ |
-| View **all** projects | ❌ | own + reports' | ✅ |
-| Create project | ❌ | ✅ | ✅ |
-| Assign employee to project | ❌ | ✅ (with checks §7) | ✅ |
-| Create / edit task | ❌ | ✅ | ✅ |
-| Assign task to employee | ❌ | ✅ (with checks §7) | ✅ |
-| Change own task status | ✅ | ✅ | ✅ |
-| Post task update + screenshots | ✅ | ✅ | ✅ |
-| Edit own **draft** update | ✅ | ✅ | ✅ |
-| Edit a **submitted** update | ❌ | ❌ | ❌ (append-only) |
-| Review / approve update | ❌ | ✅ (own projects) | ✅ |
-| Reopen a DONE task | ❌ | ✅ | ✅ |
-| Change a user's role | ❌ | ❌ | ✅ |
-| Deactivate a user | ❌ | ❌ | ✅ |
-| View audit log | ❌ | ❌ | ✅ |
-| Django admin | ❌ | ❌ | ✅ |
+Four roles since Phase 4c. "Line" means everyone below a director in the reporting chain, at any
+depth (`User.reporting_chain_ids()`).
+
+| Capability | Employee | Manager / Lead | Director / Senior mgr | Admin/Dev |
+|---|:--:|:--:|:--:|:--:|
+| Register / verify email / login | ✅ | ✅ | ✅ | ✅ |
+| View projects they're assigned to | ✅ | ✅ | ✅ | ✅ |
+| View other projects | ❌ | own + reports' | own + whole line's | ✅ all |
+| Create project | ❌ | ✅ (owns it) | ✅ (for self or a line manager) | ✅ (any owner) |
+| Hand a project to another owner | ❌ | ❌ | ✅ within line | ✅ |
+| Assign employee to project | ❌ | ✅ own (checks §7) | ✅ line projects | ✅ |
+| Put a manager on a project (lead) | ❌ | ❌ | ✅ line managers | ✅ anyone |
+| Create / edit task | ❌ | ✅ own projects | ✅ line projects | ✅ |
+| Assign task to employee | ❌ | ✅ (checks §7) | ✅ (checks §7) | ✅ |
+| Follow team members' tasks | ❌ | direct reports | whole line | ✅ |
+| Change own task status | ✅ | ✅ | ✅ | ✅ |
+| Post task update + screenshots | ✅ | ✅ | ✅ | ✅ |
+| Edit a **submitted** update | ❌ | ❌ | ❌ | ❌ (append-only) |
+| Review / approve update | ❌ | ✅ own projects | ✅ line projects | ✅ |
+| Review **own** update | ❌ | ❌ | ❌ | ❌ |
+| Reopen a DONE task | ❌ | ✅ | ✅ | ✅ |
+| Delete project / task (soft) | ❌ | ❌ (archive / cancel) | ✅ line | ✅ (+ restore) |
+| Add people, set role & reporting line | ❌ | ❌ | ❌ | ✅ (People page) |
+| Change **own** role / deactivate self | ❌ | ❌ | ❌ | ❌ |
+| Deactivate (with hand-over) | ❌ | ❌ | ❌ | ✅ |
+| View audit log | ❌ | ❌ | ❌ | ✅ |
+| Django admin | ❌ | ❌ | ❌ | ✅ |
 
 ### 6.1 Registration and zero default access
 
@@ -403,7 +404,80 @@ assignment picker is that directory (queryset-narrowed per §7), and the manager
 
 **What this buys:** onboarding costs an admin nothing, and access is still strictly earned. The
 security property — *no assignment, no data* — holds regardless of how the account was created,
-which is why open registration is safe here.
+which is why open registration is safe here. An administrator can also **invite** someone from the
+People page (an inactive account plus a 72-hour set-password link); the invitee starts exactly as
+empty as a self-registered user.
+
+### 6.2 Directors, and who provisions accounts (Phase 4c)
+
+Decided from how comparable tools and access-control guidance handle it, not invented:
+
+- **Only administrators create accounts and change roles.** Jira, Asana, and Monday.com all keep
+  invitations and role changes at the org/site-admin tier; project and team managers add *existing*
+  people to their own work. This is least privilege and separation of duties — a director arranges
+  work, an administrator provisions identity. Directors and managers find people through the
+  assignment picker, which lists only who they may actually add.
+- **A director sees their whole reporting line, recursively.** The org-chart model (Oso's recursive
+  `manager` relation; Microsoft Power Platform hierarchy security) rather than direct-reports-only
+  (Zoho), because a director's direct reports are the managers — tracking the projects means seeing
+  those managers' teams too.
+- **A director has a manager's full powers over projects their line owns** (Microsoft's "full access
+  to direct reports"), plus handing a project to another manager in the line, putting a line
+  manager on a project as lead, and soft-deleting work. Never outside the line.
+- Scope and permission stay separate checks, as Microsoft's model also insists: `roles.py` says what
+  a director may *ever* do; `policy.oversees()` / `manages_project()` say *where*.
+
+Kept for everyone, administrators included: nobody reviews their own update, and nobody changes
+their own role or deactivates themselves (a compromised session cannot make itself permanent, and
+the last admin cannot lock everyone out by accident).
+
+Reporting lines are validated (`policy.can_report_to`): nobody reports to themselves, to an
+employee, to someone junior, or to anyone below them — so the chain stays a tree.
+
+### 6.3 Confirmation before consequential actions
+
+Anything that **removes** access or work — delete, unassign, cancel or close, take off a task,
+unlink a repository, change a role, deactivate, hand a project over — and anything that **grants**
+access, i.e. assignment, goes through an "Are you sure?" page that says exactly what will happen
+(`apps/core/confirm.py`). Creating a project or task does not ask: it grants nothing.
+
+It is a server-rendered page, not a JavaScript `confirm()`, so it works before Phase 5 adds any JS.
+The first POST renders it; its button re-POSTs the same fields plus `confirmed=1`, and the view
+runs again from the top — every policy and form check is re-evaluated, so the flag grants nothing.
+The policy check always runs *before* a confirmation can render: an unauthorized user gets 403.
+
+### 6.4 When someone leaves — vacancies and hand-over
+
+HR systems never leave a person reporting to an empty seat: Oracle and Workday-style processes move
+direct reports to the leaver's own manager by default; Employment Hero refuses to finish offboarding
+until reports are reassigned. Asana's own docs warn that deactivating a user does *not* move their
+projects, which strands them — so hand over first, then deactivate. Here:
+
+- **Deactivating** someone who has reports or owns projects **requires a successor in the same
+  step**. It defaults to the leaver's own manager (skip-level); pick an interim cover if the role is
+  vacant. Reports and projects move, each change audited. A successor promoted from the leaver's
+  own direct reports takes their place in the line.
+- **Hand over** on its own moves *chosen* reports and projects — this is how a vacancy is filled:
+  the interim cover hands the inherited team to the permanent hire and keeps their own.
+- Deactivation is soft and reversible. Assignments stay as history (`_active()` stops the person
+  acting); outstanding email links are burned, and `deactivated_at` stops a later verification or
+  reset link from reactivating the account.
+- Open tasks the leaver held are **not** auto-reassigned — the confirmation page counts them, and
+  their project's manager decides who takes each.
+- The Django admin's bulk deactivate skips the hand-over, so the People page and the admin dashboard
+  surface any **vacancy** — a live person reporting to an inactive one, or a project owned by one —
+  with a link to hand it over.
+
+Sources for §6.2–6.4 (researched 2026-11-18):
+[Asana user roles](https://help.asana.com/s/article/understanding-user-role-permissions) ·
+[Asana deprovisioning](https://help.asana.com/s/article/user-deprovisioning) ·
+[monday.com account permissions](https://support.monday.com/hc/en-us/articles/360003457320-Account-permissions) ·
+[Atlassian: inviting users](https://community.atlassian.com/forums/Jira-questions/Ability-to-Invite-Users/qaq-p/731936) ·
+[Microsoft hierarchy security](https://learn.microsoft.com/power-platform/admin/hierarchy-security) ·
+[Oso org-chart model](https://www.osohq.com/docs/modeling-in-polar/relationship-based-access-control-rebac/orgcharts) ·
+[Zoho user hierarchy](https://help.zoho.com/portal/en/community/topic/user-hierarchy-in-zoho-projects) ·
+[Oracle: direct reports on termination](https://docs.oracle.com/en/cloud/saas/human-resources/fawhr/what-happens-to-direct-reports-in-a-termination.html) ·
+[Employment Hero offboarding](https://help.employmenthero.com/hc/en-gb/articles/360000976116-Offboard-and-terminate-an-employee)
 
 ---
 
@@ -550,7 +624,7 @@ Left open, not built:
 - `User.timezone` exists from day one so digests can go out per-user-local without a migration.
 - `Screenshot.checksum_sha256` makes an S3 migration a storage-backend swap.
 - MFA: `User` has no `mfa_*` fields yet; adding a `TOTPDevice` model touches no existing table.
-- **Full containerization** — `docker-compose.yml` currently runs Redis only. Adding a `web` and `worker` service later means a `Dockerfile` (`uv sync --frozen` + `uv run`) and a Postgres service; no application code changes. Deliberately deferred: containerizing the dev loop costs reload speed and debugger attachment for no prototype benefit.
+- **Containerization** — nothing is containerized today. A `docker-compose.yml` with `web`, `worker`, `beat`, Redis, and Postgres services plus a `Dockerfile` (`uv sync --frozen` + `uv run`) needs no application code changes. Deliberately deferred: containerizing the dev loop costs reload speed and debugger attachment for no prototype benefit.
 
 ---
 
@@ -580,7 +654,7 @@ The only exception is the root `CLAUDE.md`, which must exist at the repo root to
 | # | Question | Resolution |
 |---|---|---|
 | 1 | ~~Django 6.0 + Py 3.14, or 5.2 LTS + Py 3.13?~~ | ✅ **Decided: Django 5.2 LTS + Python 3.13** — §2.1 |
-| 2 | ~~Redis via Docker, WSL, or Memurai?~~ | ✅ **Decided: Docker** — `docker-compose.yml`, §3.1 |
+| 2 | ~~Redis via Docker, WSL, or Memurai?~~ | ✅ **Decided: Docker**, then **superseded 2026-11-18: native Redis on WSL2** — §3.1 |
 | 3 | ~~Self-registration open, or admin-invite only?~~ | ✅ **Decided: open registration, zero default access** — §6.1 |
 | 4 | Should managers also be assignable as employees on tasks? | Open. Default **No** — keeps the review-separation rule in §7 clean |
 | 5 | Time tracking: per-update `hours_spent` only, or timer? | Open. Default **per-update field only** |

@@ -20,7 +20,7 @@ no tasks until a manager assigns them. Assignment is the only thing that grants 
 
 ## Stack
 
-uv · Python 3.13 · Django 5.2 LTS · SQLite (WAL) · Redis 7 (Docker) · Celery 5 + beat
+uv · Python 3.13 · Django 5.2 LTS · SQLite (WAL) · Redis 7 · Celery 5 + beat
 Django templates + HTMX + Alpine.js + Tailwind (standalone CLI) · EasyMDE
 `markdown-it-py` + `nh3` · Pillow · pytest-django · ruff
 
@@ -29,11 +29,53 @@ a self-contained binary; HTMX, Alpine, and EasyMDE are vendored into `static/ven
 
 ---
 
+## How it runs
+
+```
+                 ┌─ Ubuntu 24.04 (WSL2) ────────────────────────────────────┐
+                 │  ┌─────────────────────────┐                             │
+ Browser ─ HTTP ─┼─▶│ Django (runserver/WSGI) │                             │
+ (HTMX)          │  └────┬─────────────┬──────┘                             │
+                 │   ORM │             │ enqueue / cache                    │
+                 │       ▼             ▼                                    │
+                 │  ┌──────────┐  ┌──────────────┐   systemd service        │
+                 │  │ SQLite   │  │ Redis 7      │   127.0.0.1:6379 only    │
+                 │  │ (WAL)    │  │ db 0 / 1 / 2 │   AOF on, noeviction     │
+                 │  └──────────┘  └──┬────────▲──┘                          │
+                 │      ▲   consume  │        │ schedule                    │
+                 │  ORM │            ▼        │                             │
+                 │      │  ┌──────────────┐  ┌─────────────┐                │
+                 │      └──│ Celery worker│  │ Celery beat │                │
+                 │         └───────┬──────┘  └─────────────┘                │
+                 │                 └──▶ media/ (screenshots, thumbnails)    │
+                 └──────────────────────────────────────────────────────────┘
+```
+
+Nothing is containerized. Redis is a system service; Django, the worker, and beat run under
+`uv run`. Redis logical DBs: `0` Celery broker · `1` Celery results · `2` cache, sessions, and
+rate limits. Full design in [references/architecture.md §3](references/architecture.md#3-runtime-topology).
+
+---
+
 ## Prerequisites
 
 - [uv](https://docs.astral.sh/uv/) — manages Python 3.13 and all dependencies
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/) — runs Redis, which has no
-  official Windows build
+- Linux (developed on Ubuntu 24.04 under WSL2)
+- Redis 7 as a system service, configured for the Celery broker:
+
+  ```bash
+  sudo apt install -y redis-server
+  sudo mkdir -p /etc/redis/redis.conf.d
+  printf 'appendonly yes\nappendfsync everysec\nmaxmemory 256mb\nmaxmemory-policy noeviction\n' \
+    | sudo tee /etc/redis/redis.conf.d/epp.conf
+  echo 'include /etc/redis/redis.conf.d/*.conf' | sudo tee -a /etc/redis/redis.conf
+  sudo systemctl restart redis-server
+  redis-cli config get maxmemory-policy   # -> noeviction
+  ```
+
+  `appendonly` keeps queued tasks across a restart; `noeviction` means Redis never silently drops
+  a queued task to free memory. The default config binds to loopback only — keep it that way, there
+  is no auth.
 
 ---
 
@@ -47,7 +89,7 @@ uv sync                       # installs Python 3.13 + all dependencies
 cp .env.example .env          # then set DJANGO_SECRET_KEY:
 uv run python -c "from django.core.management.utils import get_random_secret_key as k; print(k())"
 
-docker compose up -d          # start Redis
+redis-cli ping                # PONG — Redis must be up first
 uv run python manage.py migrate
 uv run python manage.py createsuperuser
 ```
@@ -56,19 +98,16 @@ uv run python manage.py createsuperuser
 
 ## Running
 
-Four processes. Redis first; the rest in separate terminals.
+Redis runs as a system service and starts with the OS. The rest go in separate terminals.
 
 ```bash
-docker compose up -d                                  # Redis          (once)
 uv run python manage.py runserver                     # web            http://127.0.0.1:8000
-uv run celery -A config worker -l info --pool=solo    # background jobs
+uv run celery -A config worker -l info                # background jobs
 uv run celery -A config beat -l info                  # scheduled jobs
 ./bin/tailwindcss -i static/src/app.css -o static/dist/app.css --watch   # CSS, while editing templates
 ```
 
-`--pool=solo` is **required on Windows** — Celery's default prefork pool does not work there.
-
-To work without Docker running, set `CELERY_EAGER=True` in `.env`. Tasks then execute inline in the
+To work without the worker running, set `CELERY_EAGER=True` in `.env`. Tasks then execute inline in the
 web process. Convenient, but it does not exercise the real broker — don't trust it for debugging
 queue behavior.
 
@@ -106,12 +145,13 @@ tests/             pytest suite
 
 ## Notes
 
-- **Redis** runs in Docker only; the app, worker, and beat all run on the host under `uv run`.
-  `docker compose down -v` wipes queued tasks and the cache.
+- **Redis** is the only infrastructure; the app, worker, and beat all run under `uv run`.
+  `redis-cli flushall` wipes queued tasks and the cache — only when that is the intent.
 - **Redis must be up before you log in.** Sessions use `cached_db`, so signing in without Redis
   raises a connection error instead of failing gracefully. If auth breaks for no obvious reason,
-  check `docker compose ps` — the container does not restart itself after a machine reboot unless
-  Docker Desktop starts on login.
+  check `systemctl status redis-server`.
+- **WSL:** keep the repo on the Linux filesystem (`~/projects/...`), not under `/mnt/c` or `/mnt/d`
+  — file access across the Windows boundary is several times slower and breaks file watching.
 - **SQLite** is written by both the web process and the worker, so WAL + a busy timeout are applied
   on every connection ([apps/core/apps.py](apps/core/apps.py)). The schema is kept Postgres-portable.
 - **Screenshots are not public files.** `MEDIA_URL` is served directly in dev only; production

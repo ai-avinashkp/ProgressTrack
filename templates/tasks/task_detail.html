@@ -26,6 +26,12 @@
       {% if can_reopen %}<a class="btn" href="{% url 'tasks:reopen' task.pk %}">Reopen</a>{% endif %}
       {% if can_assign %}<a class="btn ghost" href="{% url 'tasks:assign' task.pk %}">Assign</a>{% endif %}
       {% if can_edit %}<a class="btn ghost" href="{% url 'tasks:update' task.pk %}">Edit</a>{% endif %}
+      {% if can_delete %}
+        <form method="post" action="{% url 'tasks:delete' task.pk %}">
+          {% csrf_token %}
+          <button class="btn danger" type="submit">Delete</button>
+        </form>
+      {% endif %}
     </div>
   </div>
 

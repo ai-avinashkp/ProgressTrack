@@ -20,7 +20,7 @@ DEBUG_TOOLBAR_CONFIG = {
     "SHOW_TOOLBAR_CALLBACK": lambda request: DEBUG and not request.headers.get("HX-Request"),
 }
 
-# Escape hatch for working without Docker running: tasks execute inline.
+# Escape hatch for working without a worker running: tasks execute inline.
 # Off by default — the point of dev is to exercise the real broker.
 if env.bool("CELERY_EAGER", default=False):
     CELERY_TASK_ALWAYS_EAGER = True

@@ -1,5 +1,5 @@
-"""Populate a demo organization: 1 admin, 2 managers, 6 employees, 2 projects
-with teams and a task board.
+"""Populate a demo organization: 1 admin, 1 director over 2 managers, 6
+employees, 2 projects with teams and a task board.
 
     uv run python manage.py seed_demo
     uv run python manage.py seed_demo --reset   # delete demo data first
@@ -33,8 +33,9 @@ DEMO_PASSWORD = "DemoPassw0rd!2026"  # noqa: S105  (fixture credential, dev only
 
 PEOPLE = [
     ("admin", "Ada Okonkwo", Role.ADMIN, "Platform Developer", None),
-    ("manager.rivera", "Sam Rivera", Role.MANAGER, "Delivery Manager", None),
-    ("manager.chen", "Wei Chen", Role.MANAGER, "Engineering Manager", None),
+    ("director.mwangi", "Grace Mwangi", Role.DIRECTOR, "Head of Delivery", None),
+    ("manager.rivera", "Sam Rivera", Role.MANAGER, "Delivery Manager", "director.mwangi"),
+    ("manager.chen", "Wei Chen", Role.MANAGER, "Engineering Manager", "director.mwangi"),
     ("emp.patel", "Anjali Patel", Role.EMPLOYEE, "Backend Engineer", "manager.rivera"),
     ("emp.novak", "Petra Novak", Role.EMPLOYEE, "Frontend Engineer", "manager.rivera"),
     ("emp.silva", "Diego Silva", Role.EMPLOYEE, "QA Engineer", "manager.rivera"),
@@ -336,6 +337,7 @@ class Command(BaseCommand):
         summary += [
             f"\n  Password for all: {DEMO_PASSWORD}",
             f"  Admin:     admin@{DEMO_DOMAIN}",
+            f"  Director:  director.mwangi@{DEMO_DOMAIN}  (both managers report to them)",
             f"  Managers:  manager.rivera@{DEMO_DOMAIN}, manager.chen@{DEMO_DOMAIN}",
             f"  Employees: emp.patel, emp.novak, emp.silva, "
             f"emp.haddad, emp.olsen, emp.tanaka (@{DEMO_DOMAIN})",

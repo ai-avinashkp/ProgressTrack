@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}People{% endblock %}
+{% block main_class %}wide{% endblock %}
+
+{% block content %}
+  <div class="spread" style="margin-bottom:1rem">
+    <div>
+      <h1>People</h1>
+      <p class="sub" style="margin:0">Roles say what someone may do. What they can <em>see</em> still comes only from assignment and reporting lines.</p>
+    </div>
+    {% if can_create %}<a class="btn" href="{% url 'accounts:user_create' %}">Add person</a>{% endif %}
+  </div>
+
+  {% if vacancies.orphaned_reports or vacancies.orphaned_projects %}
+    <div class="alert error">
+      <p style="margin:0 0 .4rem"><strong>Needs a hand-over.</strong>
+        <span class="muted">Work below belongs to someone who can no longer act.</span></p>
+      <ul style="margin:0;padding-left:1.1rem">
+        {% for p in vacancies.orphaned_reports %}
+          <li>{{ p.full_name }} reports to {{ p.manager.full_name }} (deactivated) &mdash;
+            <a href="{% url 'accounts:user_handover' p.manager.pk %}">hand over</a></li>
+        {% endfor %}
+        {% for project in vacancies.orphaned_projects %}
+          <li><a href="{% url 'projects:detail' project.pk %}">{{ project.code }}</a> is owned by
+            {{ project.owner.full_name }} (inactive) &mdash;
+            <a href="{% url 'accounts:user_handover' project.owner.pk %}">hand over</a></li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
+  <div class="toolbar">
+    <form method="get">
+      <input type="text" name="q" value="{{ q }}" placeholder="Search name or email">
+      <select name="role">
+        <option value="">Any role</option>
+        {% for value, label in roles %}
+          <option value="{{ value }}"{% if value == role %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <select name="state">
+        <option value="">Any state</option>
+        <option value="active"{% if state == "active" %} selected{% endif %}>Active</option>
+        <option value="pending"{% if state == "pending" %} selected{% endif %}>Invited, not set up</option>
+        <option value="deactivated"{% if state == "deactivated" %} selected{% endif %}>Deactivated</option>
+      </select>
+      <button type="submit" class="btn ghost">Filter</button>
+    </form>
+  </div>
+
+  <table>
+    <thead><tr><th>Name</th><th>Role</th><th>Reports to</th><th>State</th><th></th></tr></thead>
+    <tbody>
+      {% for person in people %}
+        <tr>
+          <td>{{ person.full_name }}<br><span class="muted">{{ person.email }}</span></td>
+          <td>{{ person.get_role_display }}</td>
+          <td class="muted">{% if person.manager %}{{ person.manager.full_name }}{% else %}&mdash;{% endif %}</td>
+          <td>
+            {% if person.is_deactivated %}<span class="pill warn">Deactivated</span>
+            {% elif person.is_pending_invite %}<span class="pill">Invited</span>
+            {% else %}<span class="pill ok">Active</span>{% endif %}
+          </td>
+          <td style="text-align:right;white-space:nowrap">
+            <a class="btn ghost" href="{% url 'accounts:user_edit' person.pk %}">Edit</a>
+            {% if person.is_pending_invite %}
+              <form method="post" action="{% url 'accounts:user_resend_invite' person.pk %}" style="display:inline">
+                {% csrf_token %}<button class="btn ghost" type="submit">Resend invite</button>
+              </form>
+            {% endif %}
+            {% if person.is_deactivated and person.pk != user.pk %}
+              <form method="post" action="{% url 'accounts:user_reactivate' person.pk %}" style="display:inline">
+                {% csrf_token %}<button class="btn ghost" type="submit">Reactivate</button>
+              </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5" class="muted">Nobody matches.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endblock %}

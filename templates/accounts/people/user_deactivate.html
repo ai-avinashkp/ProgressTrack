@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Deactivate {{ target.full_name }}{% endblock %}
+
+{% block content %}
+  <h1>Deactivate {{ target.full_name }}</h1>
+  <p class="sub">{{ target.get_role_display }} &middot; {{ target.email }}</p>
+
+  {% if needs_successor %}
+    <div class="alert">
+      <p style="margin:0 0 .4rem"><strong>Someone has to take over first.</strong></p>
+      <p style="margin:0" class="muted">
+        {{ target.full_name }} has {{ duties.reports|length }} direct report{{ duties.reports|length|pluralize }}
+        and owns {{ duties.projects|length }} project{{ duties.projects|length|pluralize }}.
+        They move to the person you choose, so nobody is left reporting to an empty seat.
+        If the role is vacant, pick an interim cover &mdash; you can hand over again once it's filled.
+      </p>
+    </div>
+  {% endif %}
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% if needs_successor %}{% include "partials/_form.html" %}{% endif %}
+    <button type="submit">Continue</button>
+    <a class="btn ghost" href="{% url 'accounts:user_edit' target.pk %}">Cancel</a>
+  </form>
+{% endblock %}

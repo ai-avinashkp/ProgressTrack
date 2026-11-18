@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from . import people_views, views
 
 app_name = "accounts"
 
@@ -17,4 +17,12 @@ urlpatterns = [
         views.password_reset_confirm,
         name="password_reset_confirm",
     ),
+    # People management (administrators).
+    path("people/", people_views.user_list, name="user_list"),
+    path("people/new/", people_views.user_create, name="user_create"),
+    path("people/<uuid:pk>/", people_views.user_edit, name="user_edit"),
+    path("people/<uuid:pk>/deactivate/", people_views.user_deactivate, name="user_deactivate"),
+    path("people/<uuid:pk>/reactivate/", people_views.user_reactivate, name="user_reactivate"),
+    path("people/<uuid:pk>/handover/", people_views.user_handover, name="user_handover"),
+    path("people/<uuid:pk>/invite/", people_views.user_resend_invite, name="user_resend_invite"),
 ]

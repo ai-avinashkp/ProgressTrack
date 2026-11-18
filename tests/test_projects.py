@@ -16,6 +16,7 @@ from apps.projects.forms import ProjectAssignmentForm
 from apps.projects.models import Project, ProjectAssignment, ProjectStatus
 from apps.projects.services import assignable_employees, current_allocation
 from tests.factories import (
+    CONFIRM,
     ManagerFactory,
     ProjectFactory,
     TaskFactory,
@@ -36,6 +37,7 @@ def assignment_payload(employee, **overrides):
         "employee": str(employee.pk),
         "role_on_project": "CONTRIBUTOR",
         "allocation_percent": 100,
+        **CONFIRM,
     }
     payload.update(overrides)
     return payload
@@ -418,7 +420,7 @@ class TestAssignmentViews:
         assignment = assign_to_project(employee, project)
         client.force_login(manager)
 
-        client.post(reverse("projects:unassign", args=[project.pk, assignment.pk]))
+        client.post(reverse("projects:unassign", args=[project.pk, assignment.pk]), CONFIRM)
 
         assignment.refresh_from_db()
         assert assignment.unassigned_at is not None
@@ -429,7 +431,7 @@ class TestAssignmentViews:
         project = ProjectFactory(owner=manager)
         assignment = assign_to_project(employee, project)
         client.force_login(manager)
-        client.post(reverse("projects:unassign", args=[project.pk, assignment.pk]))
+        client.post(reverse("projects:unassign", args=[project.pk, assignment.pk]), CONFIRM)
 
         client.force_login(employee)
 
@@ -441,8 +443,8 @@ class TestAssignmentViews:
         client.force_login(manager)
         url = reverse("projects:unassign", args=[project.pk, assignment.pk])
 
-        client.post(url)
-        client.post(url)
+        client.post(url, CONFIRM)
+        client.post(url, CONFIRM)
 
         assert AuditEvent.objects.filter(action=AuditAction.PROJECT_UNASSIGNED).count() == 1
 

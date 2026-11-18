@@ -61,14 +61,23 @@ class UserAdmin(DjangoUserAdmin):
     @admin.action(description="Mark selected users as email-verified and active")
     def mark_verified(self, request, queryset):
         # Escape hatch for the prototype: the console backend means a link can be
-        # lost to a cleared terminal, with no way to recover it.
-        updated = queryset.update(email_verified_at=now(), is_active=True)
+        # lost to a cleared terminal, with no way to recover it. Deliberately
+        # skips deactivated accounts — those come back through Reactivate.
+        updated = queryset.filter(deactivated_at__isnull=True).update(
+            email_verified_at=now(), is_active=True
+        )
         self.message_user(request, f"{updated} user(s) marked verified and active.")
 
-    @admin.action(description="Deactivate selected users")
+    @admin.action(description="Deactivate selected users (no hand-over — prefer People)")
     def deactivate(self, request, queryset):
-        updated = queryset.exclude(pk=request.user.pk).update(is_active=False)
-        self.message_user(request, f"{updated} user(s) deactivated.")
+        # Bulk and blunt: reports and projects are not handed over. The People
+        # page lists anything this leaves stranded, under "Needs a hand-over".
+        updated = queryset.exclude(pk=request.user.pk).update(is_active=False, deactivated_at=now())
+        self.message_user(
+            request,
+            f"{updated} user(s) deactivated. Check People for reports or projects "
+            "that now need a hand-over.",
+        )
 
 
 @admin.register(Profile)

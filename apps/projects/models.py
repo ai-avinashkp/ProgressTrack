@@ -58,6 +58,14 @@ class ProjectQuerySet(SoftDeleteQuerySet):
         if user.is_superuser or user.has_perm("projects.view_all_projects"):
             return self
 
+        if user.role == Role.DIRECTOR:
+            # Everything owned anywhere down their reporting line, plus their own.
+            scope = {user.pk, *user.reporting_chain_ids()}
+            return self.filter(
+                Q(owner_id__in=scope)
+                | Q(assignments__employee=user, assignments__unassigned_at__isnull=True)
+            ).distinct()
+
         if user.role == Role.MANAGER:
             # Own projects, projects they were put on, and their reports' work.
             return self.filter(
@@ -111,6 +119,7 @@ class Project(UUIDModel, TimeStampedModel, SoftDeleteModel):
             ("view_all_projects", "Can view every project"),
             ("archive_project", "Can archive a project"),
             ("change_project_status", "Can change a project's status"),
+            ("transfer_project", "Can hand a project to a different owner"),
         ]
 
     def __str__(self):
