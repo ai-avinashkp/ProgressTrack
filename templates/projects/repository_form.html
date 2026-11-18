@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Link a repository{% endblock %}
+
+{% block content %}
+  <h1>Link a repository</h1>
+  <p class="sub">
+    Where {{ project.code }}'s code lives. This is a link only &mdash; nothing is fetched,
+    no access token is stored, and private repositories work exactly as well as public
+    ones because we never call the API.
+  </p>
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% include "partials/_form.html" %}
+    <button type="submit">Link repository</button>
+    <a class="btn ghost" href="{% url 'projects:detail' project.pk %}">Cancel</a>
+  </form>
+{% endblock %}

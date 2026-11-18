@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{% if task %}Edit task{% else %}New task{% endif %}{% endblock %}
+
+{% block content %}
+  <h1>{% if task %}Edit task{% else %}New task{% endif %}</h1>
+  <p class="sub">
+    On {{ project.code }} &middot; {{ project.name }}.
+    High and Urgent tasks need an estimate before anyone can be assigned.
+  </p>
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% include "partials/_form.html" %}
+    <button type="submit">{% if task %}Save changes{% else %}Create task{% endif %}</button>
+    <a class="btn ghost" href="{% if task %}{% url 'tasks:detail' task.pk %}{% else %}{% url 'projects:detail' project.pk %}{% endif %}">Cancel</a>
+  </form>
+{% endblock %}

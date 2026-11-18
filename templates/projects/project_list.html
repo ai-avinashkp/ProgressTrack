@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Projects{% endblock %}
+{% block main_class %}wide{% endblock %}
+
+{% block content %}
+  <div class="spread" style="margin-bottom:1.5rem">
+    <div>
+      <h1>Projects</h1>
+      <p class="sub" style="margin:0">
+        {% if user.is_employee %}
+          Projects you've been assigned to.
+        {% else %}
+          Projects you own, plus your reports'.
+        {% endif %}
+      </p>
+    </div>
+    {% if can_create %}<a class="btn" href="{% url 'projects:create' %}">New project</a>{% endif %}
+  </div>
+
+  <div class="toolbar">
+    <form method="get">
+      {{ search.q }}{{ search.status }}
+      <button class="btn ghost" type="submit">Filter</button>
+    </form>
+  </div>
+
+  {% if projects %}
+    <table>
+      <thead>
+        <tr><th>Code</th><th>Name</th><th>Status</th><th>Owner</th><th>Team</th><th>Due</th></tr>
+      </thead>
+      <tbody>
+        {% for project in projects %}
+          <tr>
+            <td><a href="{% url 'projects:detail' project.pk %}"><strong>{{ project.code }}</strong></a></td>
+            <td>{{ project.name }}</td>
+            <td><span class="pill">{{ project.get_status_display }}</span></td>
+            <td class="muted">{{ project.owner.full_name }}</td>
+            <td class="muted">{{ project.active_assignments.count }}</td>
+            <td class="muted">
+              {% if project.due_date %}
+                {{ project.due_date|date:"d M Y" }}
+                {% if project.is_overdue %}<span class="pill warn">Overdue</span>{% endif %}
+              {% else %}&mdash;{% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+  {% elif user.is_employee %}
+    {% comment %}
+      The employee empty state again — reached by anyone not yet assigned.
+      It must explain the emptiness rather than look broken (§6.1).
+    {% endcomment %}
+    <div class="alert">
+      <p style="margin:0 0 .5rem"><strong>No projects yet.</strong></p>
+      <p style="margin:0" class="muted">
+        You'll see a project here the moment a manager assigns you to one. Nothing is
+        missing or broken — access comes from assignment, and only from assignment.
+      </p>
+    </div>
+  {% else %}
+    <div class="alert">
+      <p style="margin:0 0 .5rem"><strong>Nothing matches.</strong></p>
+      <p style="margin:0" class="muted">
+        {% if search.data %}Try clearing the filter, or{% else %}Get started &mdash;{% endif %}
+        <a href="{% url 'projects:create' %}">create a project</a>.
+      </p>
+    </div>
+  {% endif %}
+{% endblock %}

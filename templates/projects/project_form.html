@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}{% if project %}Edit {{ project.code }}{% else %}New project{% endif %}{% endblock %}
+
+{% block content %}
+  <h1>{% if project %}Edit {{ project.code }}{% else %}New project{% endif %}</h1>
+  <p class="sub">
+    {% if project %}
+      Changing the code changes how this project is identified everywhere.
+    {% else %}
+      A project starts as a draft with nobody on it. Add people once it's real.
+    {% endif %}
+  </p>
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% include "partials/_form.html" %}
+    <button type="submit">{% if project %}Save changes{% else %}Create project{% endif %}</button>
+    {% if project %}
+      <a class="btn ghost" href="{% url 'projects:detail' project.pk %}">Cancel</a>
+    {% else %}
+      <a class="btn ghost" href="{% url 'projects:list' %}">Cancel</a>
+    {% endif %}
+  </form>
+{% endblock %}

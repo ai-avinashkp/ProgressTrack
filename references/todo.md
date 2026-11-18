@@ -1,0 +1,450 @@
+# TODO — Employee Project Progress
+
+Build order. Each phase leaves the app runnable. Do not start a phase before its predecessor's
+"Done when" holds. Companion doc: [architecture.md](architecture.md).
+
+Last updated: 2026-07-31
+
+Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked · **(D)** = decision needed first
+
+---
+
+## Phase 0 — Decisions & scaffolding
+
+**(D)** Resolve these before writing code — they're in [architecture.md §14](architecture.md#14-open-decisions):
+
+- [x] ~~Django 6.0 + Py 3.14 or 5.2 LTS + Py 3.13?~~ → **Django 5.2 LTS + Python 3.13.** `.python-version` repinned to `3.13`; `pyproject.toml` now declares `requires-python = ">=3.13,<3.14"` (the upper bound stops `uv` resolving onto 3.14 and breaking Django).
+- [x] ~~Redis on Windows: Docker / WSL2 / Memurai.~~ → **Docker.** `docker-compose.yml` is written; Redis only, app stays on the host.
+- [x] ~~Open self-registration vs admin-invite?~~ → **Open registration, zero default access.** Anyone can sign up; they land as `EMPLOYEE` and see *nothing* until a manager assigns them a project and tasks. Full rules in [architecture.md §6.1](architecture.md#61-registration-and-zero-default-access).
+
+Then:
+
+- [x] `uv python install 3.13`; `uv run python -V` reports 3.13.11
+- [x] `uv add "django>=5.2,<6.0" redis celery[redis] django-environ pillow markdown-it-py nh3 argon2-cffi` → Django 5.2.16
+- [x] `uv add --dev pytest pytest-django pytest-cov factory-boy ruff django-debug-toolbar`
+- [x] `uv run django-admin startproject config .`
+- [x] Split settings: `config/settings/{base,dev,prod,test}.py`; `settings.py` deleted. `manage.py`→dev, `wsgi`/`asgi`→prod, pytest→test
+- [x] `config/celery.py` + `config/__init__.py` exporting `celery_app` so `@shared_task` binds
+- [x] `.env.example` + `.env` (gitignored, generated `DJANGO_SECRET_KEY`); `django-environ` wired
+- [x] `apps/` package with `core`, `accounts`, `projects`, `tasks`, `reviews`, `notifications`, `dashboard` — each `AppConfig.name` is the full `apps.<x>` dotted path
+- [x] `.gitignore` extended: `.env`, `media/`, `db.sqlite3*`, `bin/`, `.claude/settings.local.json`, `staticfiles/`, caches
+- [x] `main.py` deleted (leftover from `uv init`)
+- [x] `[tool.ruff]`, `[tool.pytest.ini_options]`, `[tool.coverage.*]` in `pyproject.toml`
+- [x] SQLite pragmas on connect: WAL, `synchronous=NORMAL`, `busy_timeout=5000`, `foreign_keys=ON` — [apps/core/apps.py](../apps/core/apps.py) via `connection_created`
+- [x] Docker Desktop 29.6.2 confirmed; `docker compose up -d` → `epp-redis` healthy
+- [x] `docker compose exec redis redis-cli ping` → `PONG`
+- [x] `REDIS_URL` in `.env.example`; broker/results/cache derived as `/0`, `/1`, `/2` in `settings/base.py`
+- [x] `README.md` written: prerequisites, setup, the four run commands, layout, Windows caveats
+- [x] `tests/test_smoke.py` — 8 tests asserting the settings split, installed apps, eager Celery, and that both SQLite pragmas actually took effect
+
+**Done when:** ✅ `manage.py check` clean under dev *and* test settings; `ruff check` clean;
+`pytest` 8/8 green; `runserver` boots and serves `/admin/login/` with HTTP 200.
+
+**Deliberately deferred to Phase 1:** `AUTH_USER_MODEL` is written into `settings/base.py` but left
+**commented out**, because `apps.accounts.models.User` does not exist yet and Django's checks fail
+on a dangling reference. Nothing has been migrated, so this is still safe — **do not run
+`migrate` until it is uncommented**, or `contrib.auth` will create the default user table and the
+swap becomes a rebuild.
+
+---
+
+## Phase 1 — Accounts: email auth + roles
+
+- [x] `apps/core/models.py`: `TimeStampedModel`, `UUIDModel`, `SoftDeleteModel` + managers (`objects` hides deleted, `all_objects` does not; `QuerySet.delete()` overridden so `.filter().delete()` cannot hard-delete)
+- [x] `accounts.User` — UUID PK, `email` as `USERNAME_FIELD`, `full_name`, `role`, `timezone`, `manager` self-FK, `email_verified_at`, `last_login_ip`
+- [x] `UserManager.create_user` / `create_superuser` — `create_user` yields an **inactive, unverified** `EMPLOYEE`; `create_superuser` is usable immediately (nobody can click a link printed to their own console)
+- [x] `AUTH_USER_MODEL` uncommented in `config/settings/base.py`
+- [x] `accounts.0001_initial` generated **before** any other app migration, then `migrate`. WAL confirmed on the real db file.
+- [x] `Role` TextChoices: `EMPLOYEE`, `MANAGER`, `ADMIN`
+- [x] `Profile` (OneToOne): avatar, job title, bio, working hours, skills — auto-created by signal
+- [x] `EmailVerificationToken`, `PasswordResetToken` — SHA-256 `token_hash` only, single-use, expiring; issuing a new one invalidates the outstanding one
+- [x] Argon2 password hasher + validators (min length 12)
+- [x] Registration view + form — **open to anyone**, email uniqueness case-insensitive
+- [x] **`role` is forced to `EMPLOYEE` and is not a form field.** A plain `Form` (not a `ModelForm`) makes `role=ADMIN` in a POST body structurally impossible to honor. Tested, along with `is_staff`/`is_superuser` injection.
+- [x] Login / logout views (email + password). Logout is **POST-only** — a GET logout can be fired by any `<img>` tag.
+- [x] Email verification: send → click → activate → auto-login
+- [x] Password reset request / confirm; a reset also verifies an unverified account (both prove mailbox control)
+- [x] `EMAIL_BACKEND = console.EmailBackend` in dev — **the terminal-based backend for the prototype**
+- [x] Email templates — **plain text only**, see the deviation note below
+- [x] `manage.py sync_roles` (+ `--check`) — idempotent, reports permissions belonging to unbuilt phases. Groups are created by a **`post_migrate` receiver**, not a data migration; see the deviation note.
+- [x] `manage.py seed_demo` — 1 admin, 2 managers, 6 employees with reporting lines. Refuses to run when `DEBUG=False` (the accounts share one published password). Projects/tasks/updates get added as Phases 3, 4, 6 land.
+- [x] Django admin for `User` / `Profile` / both token models (tokens read-only — nothing to reveal and nothing worth hand-editing)
+- [x] Signals: auto-create `Profile`; reconcile group membership on **every** save so a role change cannot leave stale privileges attached
+- [x] Tests — 78 passing: registration, role injection, verification-required-to-login, expired/reused/forged tokens, resend, full reset flow, account-enumeration resistance, role→group mapping, `sync_roles` idempotency and drift repair
+
+**Done when:** ✅ verified live against `runserver`, not just in tests — registered through the
+HTTP endpoint, copied the verification link out of the terminal, followed it, landed signed-in on
+the dashboard empty state, and confirmed the same link returns 400 on reuse.
+`check` clean · `makemigrations --check` clean · `ruff` clean · `pytest` 78/78.
+
+**Deviations from the plan, and why:**
+
+1. **Email is plain text only, not txt + html.** The console backend dumps the entire MIME
+   payload; a `multipart/alternative` message buries the verification link in quoted-printable
+   HTML, which defeats the point of a terminal-based backend. Templates are also **ASCII-only** —
+   an em-dash rendered as `?` in the Windows console during live testing.
+2. **`sync_roles` is not called from a data migration.** `contrib.auth` creates `Permission` rows
+   in its *own* `post_migrate` receiver, so a data migration runs before those rows exist and would
+   assign nothing. Group creation is hooked to `post_migrate` in `apps/accounts/signals.py`
+   instead, which fires after auth's receiver. Same guarantee — a fresh clone is correct with no
+   extra step — by a mechanism that actually works.
+3. **No "remember me" checkbox.** Session lifetime is left at the Django default; adding a
+   long-lived session toggle before the lockout and rate-limiting work in Phase 10 would widen the
+   window on a stolen session cookie for no prototype benefit.
+4. **`apps/accounts/roles.py` names permissions for models that do not exist yet** (projects,
+   tasks, reviews). `sync_roles` resolves what it can and reports the rest, so the file describes
+   the finished permission model from the start. **Rerun `sync_roles` after Phases 3, 4, and 6** —
+   `EMPLOYEE` and `MANAGER` currently hold 0 permissions because every one of theirs belongs to an
+   unbuilt model.
+
+---
+
+## Phase 2 — Permission engine
+
+This is the spine. Get it right before building views on top of it.
+
+> **Ordering correction.** As written, this phase was unbuildable: `policy.py` answers questions
+> about `Project`, `Task`, and `TaskUpdate`, none of which existed until Phases 3/4/6, so its gate
+> (100% coverage) was unreachable. The intent was policy-before-**views**, not
+> policy-before-**models**. The **model layer for projects, tasks, reviews, and screenshots was
+> therefore pulled forward into Phase 2** — models, constraints, `Meta.permissions`, migrations, and
+> admin only. Phases 3, 4, and 6 keep their forms, views, business-rule checks, and UI, and their
+> model checkboxes are marked as landed here.
+
+- [x] `Meta.permissions` on `Project`, `Task`, `TaskUpdate`, `User` — exactly the custom perms in [architecture.md §6](architecture.md#6-roles-and-permissions)
+- [x] **Model layer pulled forward** (see note above): `Project`, `ProjectAssignment`, `Milestone`, `Task`, `TaskAssignment`, `TaskUpdate`, `Screenshot`, `UpdateReview` + partial unique constraints + migrations + admin
+- [x] `apps/core/policy.py` — 26 predicates covering projects, tasks, updates, and users. Plain functions over `(user, object)`: no request, no queryset, no side effects.
+- [x] `PolicyRequiredMixin` (CBV) + `@policy_required` (FBV) → 403 on failure, denial recorded to the audit log
+- [x] Queryset narrowing: `Project.objects.visible_to(user)`, `Task.objects.visible_to(user)`, `TaskUpdate.objects.visible_to(user)`
+- [x] **Zero default access** ([architecture.md §6.1](architecture.md#61-registration-and-zero-default-access)) — a fresh account's querysets are empty by construction, asserted for all three models plus anonymous
+- [x] Project membership does **not** imply task visibility — asserted in both the policy and the queryset
+- [x] Unassigned project/task access raises **403**, with the policy checked before the view body runs
+- [x] `{% can %}` template tag + `|has_role` filter. An unknown policy name **raises** rather than returning False — a typo would otherwise hide a control forever, invisibly to review.
+- [x] `AuditEvent` model + `record_audit()`. Append-only, admin read-only even for superusers, target stored denormalized so events survive deletion of what they describe, and a logging failure never rolls back the action being logged.
+- [x] Permission denials audited via `deny()` in the enforcement helpers (a signal would not have seen the policy name or the target)
+- [x] **100% coverage on `policy.py`** — verified, not asserted
+- [x] Permission matrix test: every (role × actor-policy) pair asserted explicitly
+- [x] **Layers-agree test** — `visible_to()` and the matching `can_view_*` policy must return the same set. Drift between them is the one bug neither layer's own tests would catch: a list showing rows whose detail page 403s.
+
+**Done when:** ✅ `policy.py` at **100%** coverage (126/126 statements) · **231 tests** green ·
+`ruff` clean · `check` clean · `makemigrations --check` clean.
+`sync_roles` now resolves every permission: EMPLOYEE 5, MANAGER 24, ADMIN 36, zero missing.
+
+**Two bugs this phase surfaced and fixed:**
+
+1. **`post_migrate` sync only fired for `apps.accounts`**, which migrates first because everything
+   else depends on it — so project/task/review permissions did not exist yet and none were
+   assigned. Masked in dev by running `sync_roles` by hand; the test database had no such rescue,
+   and 23 policy tests failed. The receiver now re-runs after **every** permission-owning app.
+2. **`@policy_required` forwarded the `pk` kwarg alongside the fetched object**, forcing every view
+   to accept a `pk` it does not need. The pk is now consumed — the view receives the object, so
+   nothing is left to re-query with and bypass the narrowed manager.
+
+---
+
+## Phase 3 — Projects + assignment checks
+
+> Models landed in Phase 2 (see the ordering note there). What remains here is forms, views, UI,
+> and the quantitative assignment rules.
+
+- [x] `Project` model (`code`, `status`, `owner`, dates, markdown description) — *Phase 2*
+- [x] `ProjectAssignment` with `allocation_percent`, `role_on_project`, soft `unassigned_at` — *Phase 2*
+- [x] Partial `UniqueConstraint(project, employee)` where `unassigned_at IS NULL` — *Phase 2*, race tested
+- [x] `Milestone` model — *Phase 2*
+- [x] Project CRUD views (manager/admin), list scoped by `visible_to`, with search + status filter
+- [x] Project detail: overview, team (incl. past members), tasks, milestones, progress rollup
+- [ ] **Assignment form implementing all 7 checks in [architecture.md §7](architecture.md#7-assignment-checks-the-with-checks-requirement)**
+  - [x] actor owns project or is admin — `policy.can_assign_project`, *Phase 2*
+  - [x] project status is `ACTIVE`/`DRAFT` — *Phase 2*
+  - [x] target active + email-verified — *Phase 2*
+  - [x] target role is `EMPLOYEE` (managers only by an admin) — *Phase 2*
+  - [x] not already actively assigned — excluded from the dropdown; a lost race hits the DB constraint and becomes a message, not a 500
+  - [x] allocation total ≤ 100% — blocked, with an override that **requires a reason** and writes its own `LIMIT_OVERRIDDEN` audit entry
+  - [x] project due date in the future
+- [x] Employee dropdown is queryset-narrowed — illegal choices never render. Doubles as the directory for finding new registrations (§6.1): active + verified employees only, **unassigned listed first**, with a capacity table beside the form.
+- [x] Unassign (soft) with audit entry. POST-only, idempotent — a double submit does not double-audit.
+- [x] Status changes are a separate action (`ProjectStatusForm`), not a field on the edit form
+- [x] Milestones: create, name uniqueness per project, cannot outlast the project
+- [x] Custom **403 page** + `handler403`, wired to `apps.core.views.permission_denied`
+- [x] Tests — 53 in `tests/test_projects.py`: every §7 rule rejects, happy path assigns, lost race is a message, audit entries asserted, employee 403s and empty states verified
+
+**Done when:** ✅ verified live against `runserver`, not only in tests:
+
+```
+employee 403 on unassigned project -> 403
+manager assigns employee 60%       -> 302
+employee can now open project      -> 200   (403 -> 200 on assignment alone)
+over-allocation 60+60              -> "takes them to 120%"
+override with reason               -> 302 + LIMIT_OVERRIDDEN {total_after: 120, reason: ...}
+unassign                           -> 302 + PROJECT_UNASSIGNED
+```
+
+`ruff` clean · `check` clean · `makemigrations --check` clean · **284 tests in 7.3s** ·
+`policy.py` still 100%.
+
+**Two things this phase changed from the plan, and why:**
+
+1. **`status` was dropped from `ProjectForm`.** It made the form require a value on create (a new
+   project has no status yet), and more importantly it contradicted the separate status action —
+   burying a state change inside a rename is how a project gets closed by accident. Status lives
+   only in `ProjectStatusForm`, which warns when a project still has people on it.
+2. **The "already assigned" check was removed from the form's `clean()`.** The field's queryset
+   excludes current members and is re-evaluated on every submit, so `ModelChoiceField` rejects them
+   first — the branch was unreachable code claiming to guard something. The real race is caught by
+   the partial unique constraint and turned into a message by the view, which is now what the test
+   asserts.
+
+---
+
+## Phase 4 — Tasks + task assignment checks
+
+> Models landed in Phase 2 (see the ordering note there).
+
+- [x] `Task` model (status, priority, `estimated_hours`, `due_date`, `progress_percent`) — *Phase 2*
+- [x] `TaskAssignment` with soft unassign + partial unique constraint — *Phase 2*
+- [x] Task CRUD (manager/admin). Status transitions live in `ALLOWED_TRANSITIONS` (`tasks/services.py`) rather than `clean()`, because they depend on *who* is asking — see the note below.
+- [x] **Assignment form implementing all 7 task checks in §7**
+  - [x] actor owns parent project or is admin — `policy.can_assign_task`, *Phase 2*
+  - [x] **employee is actively assigned to the parent project** ← the core invariant. Lives in the policy layer, not the form, so nothing can route around it. *Phase 2*
+  - [x] task not `DONE`/`CANCELLED` — *Phase 2*
+  - [x] task due date ≤ project due date — `Task.clean()`, *Phase 2*
+  - [x] WIP limit (`MAX_ACTIVE_TASKS_PER_EMPLOYEE`, default 5) — soft block; override **requires a reason** and writes its own `LIMIT_OVERRIDDEN` audit entry. Only `IN_PROGRESS` counts: a pile of TODOs is a backlog, not work in progress.
+  - [x] not already actively assigned — excluded from the dropdown; a lost race hits the partial unique constraint and becomes a message
+  - [x] `estimated_hours` required when priority is `HIGH`/`URGENT` — blocked at **assignment**, warned at creation (blocking creation would stop a manager drafting work before they have sized it)
+- [x] Employee "My Tasks" view — grouped by status, filterable by text/status/priority, closed work hidden by default, with a WIP counter
+- [x] Employee can change status on their own tasks. `DONE` and `CANCELLED` are **not rendered** for them, and posting either directly is rejected by `clean_status`.
+- [x] Manager `reopen_task` — requires a reason, recorded in the audit log
+- [x] `seed_demo` extended: 2 active projects, teams, 10 tasks across every status. `emp.silva` is deliberately on no project so the empty state is reachable without engineering it.
+- [x] Tests — 55 in `tests/test_tasks.py`: every §7 task rule, transition matrix, reopen, view access
+
+**Done when:** ✅ verified live, including a direct POST attempting to bypass the UI:
+
+```
+non-member in the assign dropdown        -> 0 occurrences (2 valid members listed)
+force-assign non-member via POST         -> "Select a valid choice"; is_assigned_to = False
+employee POSTs status=DONE               -> 200, task still "In review"
+manager POSTs status=DONE                -> 302, task now "Done"
+emp.silva (no project) my-tasks          -> explained empty state
+```
+
+`ruff` clean · `check` clean · `makemigrations --check` clean · **339 tests in 19.5s** ·
+`policy.py` still 100%.
+
+**One departure from the plan:** status transitions are **not** validated in `Task.clean()`.
+`clean()` sees only the model, but "may this move to Done?" depends on who is asking — the same
+transition is legal for a manager and illegal for the assignee. Putting it in `clean()` would
+either need the model to know about the request user, or would have to permit `DONE` for everyone
+and rely on the form alone. Instead `allowed_transitions_for(task, user)` is the single source, and
+it is consulted **twice**: once to build the choices, once in `clean_status` to re-check on submit
+(the task's state or the user's rights may have changed since the page rendered).
+
+---
+
+## Phase 4b — Subtasks & source control
+
+Added after Phase 4, on request. Two changes that alter earlier decisions:
+
+1. **Progress stops being self-reported.** `Task.progress_percent` becomes
+   `done_subtasks / total_subtasks` ([architecture.md §5.3.1](architecture.md#531-subtask--the-unit-of-work)).
+   Until now nothing wrote that field at all — the bars rendered seeded constants.
+2. **Evidence moves down a level.** Screenshots and the "what I did" write-up attach to the
+   **subtask**, not to the periodic `TaskUpdate`. Phase 6 shrinks accordingly: `TaskUpdate` keeps
+   its review workflow and append-only guarantee but becomes the summary layer (hours, blockers,
+   narrative). Asking for the same account twice is how you get it neither time.
+
+- [x] `Subtask` model — `guidance_md` (manager's brief + tips), `completion_md` (employee's account), `status`, `order`, `completed_by`/`completed_at`
+- [x] `Screenshot` re-parented: nullable FK to both `Subtask` and `TaskUpdate`, `CheckConstraint` that exactly one is set, plus `parent_task` to resolve either
+- [x] **Ticking Done requires the explanation** — enforced in three places: `Subtask.clean()`, `SubtaskCompletionForm`, and `SubtaskStatusForm` (which would otherwise be a way around the form). The checkbox POST answers with the completion form rather than refusing silently.
+- [x] Employee owns subtask status (tick, untick, re-status); manager owns the parent Task's status. Unticking keeps the write-up — it is still a true account of the work done.
+- [x] `Task.recalculate_progress()` on a `post_save`/`post_delete` signal; falls back to the approved-update value when a task has no subtasks
+- [x] `ProjectRepository` — provider, url, `default_branch`, `is_primary` (exactly one, enforced on save); `Task.branch_name`
+- [x] Per-provider link building: branch / compare / open-PR for GitHub, GitLab, Bitbucket. **`OTHER` gets a plain link and no derived URLs** — we cannot know a self-hosted server's URL scheme, so we don't guess.
+- [x] **URL safety**: https-only, host must match the chosen provider, git-ref validation + URL-quoting on branches, `rel="noopener noreferrer"` on every rendered link
+- [x] Policy predicates: `can_view_subtask`, `can_manage_subtasks`, `can_work_subtask`, `can_manage_repositories` — `policy.py` still **100%** (138 statements)
+- [x] Subtask checklist on the task detail page, completion form, repo/branch links on both task and project pages
+- [x] `seed_demo`: 11 subtasks with real guidance and write-ups, 2 repos (GitHub + GitLab) with branches. **Progress is never seeded** — `recalculate_progress()` is called and whatever the subtasks say, stands.
+- [x] Tests — 74 in `tests/test_subtasks.py`
+
+**Done when:** ✅ verified live — a progress bar moved because a subtask was ticked, and for no
+other reason:
+
+```
+starting progress            : 50%  (2/4 done)
+tick an UNdocumented subtask : 50%  (2/4)  -> redirected to the write-up form
+write up + tick              : 75%  (3/4)
+untick a completed subtask   : 50%  (2/4)
+
+task page repo links (rel=noopener on all 4):
+  .../customer-portal
+  .../customer-portal/tree/feat/login-flow
+  .../customer-portal/compare/main...feat/login-flow
+  .../customer-portal/compare/main...feat/login-flow?expand=1
+
+POST javascript: repo URL    -> "must start with https://." , 0 rows stored
+```
+
+`ruff` clean · `check` clean · `makemigrations --check` clean · **413 tests in 9.4s**.
+
+**Not built, deliberately:**
+
+- **No GitHub integration.** No API calls, no OAuth, no tokens, no webhooks — confirmed by grep:
+  `repos.py` imports only `re` and `urllib.parse`, for parsing and quoting strings. The manager
+  types the URL and branch; the app stores them and builds hyperlinks by string concatenation.
+- **No block on marking a Task `DONE` with subtasks outstanding.** Listed above as a warning, but
+  a manager legitimately closes work with a subtask abandoned, and a warning nobody can act on is
+  noise. Revisit in Phase 7, where completion is decided by approving an update.
+- **Screenshot upload** — the model and constraints are ready, but Pillow validation, EXIF
+  stripping and the permission-checked serving view stay in Phase 6.
+
+---
+
+## Phase 5 — UI shell (no Node)
+
+See [architecture.md §2.2](architecture.md#22-modern-ui-no-node--how). Nothing here touches npm.
+
+- [ ] Download the **Tailwind standalone CLI binary** to `bin/` (gitignored); record the version in `references/vendor-versions.md`
+- [ ] `static/src/app.css` with `@tailwind` layers; build to `static/dist/app.css` (committed)
+- [ ] Document the watch command in the README
+- [ ] Vendor **HTMX** into `static/vendor/` — pin the version, no CDN
+- [ ] Vendor **Alpine.js — the CSP build** (the standard build needs `unsafe-eval`)
+- [ ] `base.html`: responsive shell, role-aware nav, dark mode, `hx-headers` CSRF token on `<body>`
+- [ ] `templates/partials/` convention for HTMX fragments
+- [ ] Component partials: buttons, cards, badges, modal, toast, empty state, pagination
+- [ ] Role-specific dashboards:
+  - [ ] Employee — my tasks, my recent updates, review feedback
+  - [ ] **Employee empty state** — this is every new employee's literal first screen and must not read as a broken app. "You're all set up. You'll see projects and tasks here once your manager assigns them," plus their verified email so they can confirm the right account. No placeholder cards, no sample data.
+  - [ ] Manager — review queue, team workload, overdue, project health
+  - [ ] **Manager: "unassigned employees" count/list** — surfaces new registrations so they don't sit invisible forever. Without this, open registration quietly fails ([architecture.md §6.1](architecture.md#61-registration-and-zero-default-access)).
+  - [ ] Admin — user management, audit log, system health
+- [ ] HTMX interactions: task list filter, inline status change, load-more, live review queue
+- [ ] Accessibility pass: focus states, keyboard nav, ARIA on modals/toasts, `prefers-reduced-motion`
+
+**Done when:** the app is usable and looks intentional, and `node`/`npm` appear nowhere in the repo or run commands.
+
+---
+
+## Phase 6 — Task updates: Markdown + screenshots
+
+The centerpiece feature.
+
+> Models landed in Phase 2 (see the ordering note there). The Markdown pipeline, upload handling,
+> editor, and submission checks are all still this phase's work.
+
+- [x] `TaskUpdate` model — `body_md`, `body_html`, `hours_spent`, `progress_percent`, `blockers_md`, `status`, `work_date`, plus `is_regression`/`regression_reason` — *Phase 2*
+- [x] `Screenshot` model — UUID filename via `screenshot_upload_path`, thumbnail, dimensions, `byte_size`, `checksum_sha256`, `order`, `is_processed`; partial unique constraint for per-update dedupe — *Phase 2*
+- [ ] Markdown pipeline: `markdown-it-py` (`html=False`, tables/strikethrough/tasklists) → `nh3` allowlist → `body_html`
+- [ ] Block `javascript:` and `data:` URI schemes in links and images
+- [ ] Vendor **EasyMDE** (JS + CSS) into `static/vendor/`; `<textarea>` fallback when JS is off
+- [ ] Editor: live preview, toolbar, fullscreen, HTMX autosave-as-draft every 30s
+- [ ] Drag-and-drop screenshot zone (Alpine) with client-side preview, reorder, caption, remove
+- [ ] Upload validation: allowlist MIME, **magic-byte sniff** (do not trust `Content-Type`), ≤5 MB, ≤4096×4096, `Pillow.verify()`
+- [ ] Per-update dedupe on SHA-256 checksum
+- [ ] Upload path `media/screenshots/<project_code>/<task_id>/<yyyy>/<mm>/<uuid>.<ext>`
+- [ ] **Permission-checked media serving view** — do NOT serve `MEDIA_URL` directly; unguarded URLs make every screenshot public
+- [ ] **Submission checks (§7)**
+  - [ ] author actively assigned to the task
+  - [ ] task not `CANCELLED`
+  - [ ] `body_md` non-empty after stripping to text
+  - [ ] `progress_percent` ≥ last approved (regression needs `is_regression` + explanation)
+  - [ ] ≤ `MAX_SCREENSHOTS_PER_UPDATE` (default 10)
+  - [ ] `progress_percent == 100` requires ≥1 screenshot
+  - [ ] Redis rate limit per task per hour
+- [ ] Submitted updates are append-only — no edit path after `SUBMITTED`
+- [ ] Update timeline on the task detail page: author, date, hours, progress delta, screenshot lightbox
+- [ ] Tests: XSS corpus against the sanitizer; EXE-bytes-named-`.png` rejected; oversized rejected; each submission check
+
+**Done when:** an employee can write a Markdown update with screenshots, and the XSS corpus test passes clean.
+
+---
+
+## Phase 7 — Review workflow
+
+- [x] `UpdateReview` model (OneToOne with update, decision, `comment_md`/`_html`) — *Phase 2*, with self-review and blank-rejection both blocked in `clean()`
+- [ ] Manager review queue — filter by project / employee / age, HTMX-updated
+- [ ] Review detail: rendered Markdown, screenshot gallery, prior updates for context
+- [ ] Approve → set `Task.progress_percent`; at 100 → `Task.status = IN_REVIEW`
+- [ ] Request changes → **non-empty comment required**
+- [ ] **Reviewer ≠ author**, enforced in policy (nobody approves their own work)
+- [ ] Employee sees feedback on their dashboard; responds with a *new* update
+- [ ] Manager marks task `DONE` (separate deliberate action, not automatic)
+- [ ] Tests: self-review blocked, empty-comment rejection, progress propagation, double-review blocked
+
+**Done when:** a full loop runs: assign → work → update → review → changes → re-update → approve → done.
+
+---
+
+## Phase 8 — Redis + Celery
+
+Redis can be wired earlier for caching; the worker lands here.
+
+- [ ] `docker compose up -d` — Redis healthy; logical DBs 0=broker, 1=results, 2=cache
+- [ ] Note the `noeviction` policy (docker-compose.yml): the cache errors rather than evicting once the 256mb cap is hit. Handle cache-set failures gracefully, or raise the cap.
+- [ ] `config/celery.py` — app, autodiscovery, `acks_late`, retry/backoff defaults
+- [ ] `CELERY_TASK_ALWAYS_EAGER = True` in `settings/test.py`
+- [ ] Django cache + sessions on Redis db 2
+- [ ] Tasks: `process_screenshot`, `send_templated_email`, `notify_reviewers`, `notify_author`, `send_verification_email`, `rebuild_project_stats`
+- [ ] `process_screenshot`: thumbnail, **EXIF strip** (GPS in a remote worker's screenshot is a real leak), checksum, dimensions, `is_processed`
+- [ ] All tasks take **IDs, not model instances**, and are idempotent
+- [ ] Celery Beat schedule: `sweep_overdue_tasks` (hourly), `daily_digest` (08:00 per-tz), `stale_update_reminder` (daily), `purge_expired_tokens` (daily), `cleanup_orphan_media` (weekly)
+- [ ] `Notification` model + in-app bell (HTMX poll) + unread badge
+- [ ] Email fan-out through the console backend
+- [ ] Redis rate-limit counters wired into login / registration / reset / update submission
+- [ ] **Document the Windows worker command: `--pool=solo`** (prefork does not work on Windows)
+- [ ] Tests: eager-mode side effects; run each task twice to prove idempotency
+
+**Done when:** worker + beat run alongside `runserver`, and submitting an update produces a thumbnail plus a terminal-printed notification email.
+
+---
+
+## Phase 9 — Reporting & polish
+
+- [ ] Project progress rollup (weighted by task estimates), cached in Redis
+- [ ] Employee productivity view — hours logged, updates posted, approval rate
+- [ ] Team workload view — active tasks and allocation per employee
+- [ ] Overdue / blocked / stale-employee reports
+- [ ] CSV export of updates (`export_updates` permission)
+- [ ] Global search across projects / tasks / updates, scoped by `visible_to`
+- [ ] Pagination everywhere; `select_related` / `prefetch_related` audit
+- [ ] N+1 sweep with `django-debug-toolbar`; add the DB indexes it points at
+- [ ] Custom 403 / 404 / 500 pages
+
+---
+
+## Phase 10 — Hardening & docs
+
+- [ ] `manage.py check --deploy` clean under `settings/prod`
+- [ ] CSP headers (`default-src 'self'`, no inline scripts); verify Alpine CSP build works under it
+- [ ] Security headers: HSTS, `nosniff`, `X-Frame-Options: DENY`, secure cookies
+- [ ] Login lockout: 5 failures / 15 min, per email **and** per IP
+- [ ] Audit-log viewer for admins (read-only, filterable)
+- [ ] Structured logging; separate security log
+- [ ] `≥80%` overall coverage, `100%` on `policy.py`
+- [ ] Fixture-based smoke test walking the full lifecycle
+- [ ] README: setup, run commands, Windows caveats, screenshots
+- [ ] Update [architecture.md](architecture.md) to match what was actually built; log deviations as ADRs in `references/adr/`
+
+---
+
+## Backlog (explicitly not in the prototype)
+
+- SMTP/SES email (swap one setting — [architecture.md §12](architecture.md#12-deliberate-extension-points))
+- REST API (DRF) reusing `policy.py` unchanged
+- WebSocket live updates (Channels)
+- MFA / TOTP
+- S3 media storage
+- Postgres migration (schema is kept portable — [architecture.md §5.6](architecture.md#56-database-notes))
+- Time-tracking timer, Gantt view, Slack/Teams notifications, PDF reports
+
+---
+
+## Standing rules
+
+1. **Never mutate a submitted `TaskUpdate`.** Corrections are new updates. The log is the product.
+2. **Three-layer permission checks, every time:** view (403) + form (queryset narrowing) + template (hide). Template-only hiding is not enforcement.
+3. **Never `get_object_or_404(Model, pk=pk)` without a policy filter.** UUID PKs are not authorization.
+4. **`|safe` is only ever applied to `body_html`**, which came out of the sanitizer.
+5. **Celery tasks take IDs, are idempotent, and retry with backoff.**
+6. **No Node.** If a UI dependency needs `npm install`, find another way.
+7. **`.claude/` holds all Claude Code state** — settings, notes, artifacts, skills, commands. `references/` is for human design docs.
+8. **Zero default access.** Assignment is the only thing that grants visibility. No default project, no public project, no org-wide feed. A new employee's dashboard is empty by construction.
+9. **Django 5.2 LTS / Python 3.13.** `requires-python` is capped `<3.14` deliberately — do not raise it.

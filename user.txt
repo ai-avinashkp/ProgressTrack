@@ -1,0 +1,124 @@
+EMPLOYEE PROJECT PROGRESS - LOCAL DEMO ACCOUNTS
+===============================================
+
+Local development only. Every account below shares one password and is created
+by `manage.py seed_demo`, which refuses to run when DEBUG=False.
+Do not reuse these anywhere real.
+
+  Password (all accounts):  DemoPassw0rd!2026
+  Sign in:                  http://127.0.0.1:8000/accounts/login/
+  Django admin:             http://127.0.0.1:8000/admin/   (admin account only)
+
+All accounts are active and email-verified, so none of them need the
+terminal verification step.
+
+
+ADMINISTRATOR / DEVELOPER
+-------------------------
+  Email     admin@epp.local
+  Name      Ada Okonkwo
+  Title     Platform Developer
+  Access    Everything: all projects and tasks, user + role management,
+            the audit log, and the Django admin (is_staff=True).
+            NOTE: role ADMIN is an allowlist, not a superuser. A permission
+            missing from apps/accounts/roles.py is genuinely denied.
+
+
+MANAGERS
+--------
+  Email     manager.rivera@epp.local
+  Name      Sam Rivera
+  Title     Delivery Manager
+  Reports   Anjali Patel, Petra Novak, Diego Silva
+
+  Email     manager.chen@epp.local
+  Name      Wei Chen
+  Title     Engineering Manager
+  Reports   Rana Haddad, Mia Olsen, Ken Tanaka
+
+  Access    Create projects, assign employees, create and assign tasks,
+            review updates. Only for projects they own, plus their reports'
+            work. Cannot change roles or see the audit log.
+
+
+EMPLOYEES
+---------
+  Email                     Name            Title                Manager
+  emp.patel@epp.local       Anjali Patel    Backend Engineer     Sam Rivera
+  emp.novak@epp.local       Petra Novak     Frontend Engineer    Sam Rivera
+  emp.silva@epp.local       Diego Silva     QA Engineer          Sam Rivera
+  emp.haddad@epp.local      Rana Haddad     Backend Engineer     Wei Chen
+  emp.olsen@epp.local       Mia Olsen       Designer             Wei Chen
+  emp.tanaka@epp.local      Ken Tanaka      DevOps Engineer      Wei Chen
+
+  Access    Only what they are assigned. See the two notes below.
+
+
+SEEDED WORK
+-----------
+`seed_demo` also creates two active projects with teams and a task board:
+
+  EPP-DEMO-001  Customer Portal Rebuild      owner Sam Rivera
+                Team: Anjali Patel (60%), Petra Novak (80%)
+                6 tasks across In progress / In review / Blocked / To do / Done
+                Repo: github.com/acme-demo/customer-portal  (default main)
+
+  EPP-DEMO-002  Internal Metrics Dashboard   owner Wei Chen
+                Team: Rana Haddad (100%), Mia Olsen (50%), Ken Tanaka (40%)
+                4 tasks
+                Repo: gitlab.com/acme-demo/metrics-dashboard  (default develop)
+
+  Three tasks carry a checklist of subtasks with a manager brief and, where
+  finished, the employee's write-up. Repo links are typed in by hand - nothing
+  is ever fetched from GitHub or GitLab, so the URLs above need not exist.
+
+
+HOW TASK PROGRESS IS CALCULATED
+-------------------------------
+A task's percentage is COUNTED, not typed in: done subtasks / total subtasks.
+Nobody can set it directly.
+
+  EPP-DEMO-001 "Email + password login flow"  2 of 4 subtasks done  ->  50%
+
+To watch it move: sign in as emp.patel@epp.local, open that task, and tick a
+subtask. Ticking a subtask that has no write-up yet does not complete it - it
+opens the "what I did and how I did it" box first, because a completion claim
+with no account of the work is a number, not evidence.
+
+Only a task with no subtasks at all falls back to the older self-reported
+figure carried by its last approved update.
+
+  emp.silva (Diego Silva) is on NO project on purpose. Sign in as them to see
+  the zero-default-access empty state exactly as a new hire would.
+
+
+WHY AN EMPLOYEE MAY SEE AN EMPTY DASHBOARD
+------------------------------------------
+This is correct behaviour, not a bug. An account grants identity, never
+visibility (references/architecture.md 6.1):
+
+  - No projects until a manager assigns them to one.
+  - Being on a project does NOT reveal that project's tasks. Task visibility
+    is per-task, so an employee sees only work handed to them directly.
+    Anjali Patel is on EPP-DEMO-001 but sees only her own tasks, not Petra's.
+  - Opening someone else's project or task URL returns 403.
+
+Three things employees cannot do, by design:
+  - Mark their own TASK Done. They move it to "In review"; a manager decides.
+    The Done option is not rendered for them, and posting it directly is
+    rejected. (Subtasks are different - those are theirs to tick and untick.)
+  - Be given a task on a project they are not a member of. The task assignment
+    dropdown only ever lists that project's current members.
+  - Rewrite the manager's brief on a subtask. Rewriting your own instructions
+    rewrites the standard you are judged against, so that box is manager-only.
+
+
+RECREATING THESE ACCOUNTS
+-------------------------
+  docker compose up -d                          # Redis first, or login 500s
+  uv run python manage.py migrate
+  uv run python manage.py seed_demo             # idempotent
+  uv run python manage.py seed_demo --reset     # wipe @epp.local users first
+
+Your own superuser (separate from the demo admin):
+  uv run python manage.py createsuperuser

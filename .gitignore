@@ -1,0 +1,45 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Django
+*.sqlite3
+db.sqlite3
+db.sqlite3-journal
+db.sqlite3-wal
+db.sqlite3-shm
+/media/
+/staticfiles/
+/static/dist/*.map
+
+# Secrets / local config
+.env
+.env.*
+!.env.example
+
+# Tooling binaries (Tailwind standalone CLI)
+/bin/
+
+# Claude Code — personal, machine-specific overrides only.
+# Everything else under .claude/ is shared and committed.
+.claude
+
+# Test / coverage
+.pytest_cache/
+.coverage
+htmlcov/
+.ruff_cache/
+
+# Editors / OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+CLAUDE.md

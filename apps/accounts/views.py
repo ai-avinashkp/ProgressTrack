@@ -1,0 +1,169 @@
+"""Authentication views: register, verify, login, logout, password reset."""
+
+import logging
+
+from django.contrib import messages
+from django.contrib.auth import get_user_model, login, logout, update_session_auth_hash
+from django.shortcuts import redirect, render
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_http_methods
+
+from .forms import (
+    EmailLoginForm,
+    PasswordResetRequestForm,
+    RegistrationForm,
+    ResendVerificationForm,
+    SetPasswordForm,
+)
+from .models import EmailVerificationToken, PasswordResetToken
+from .services import client_ip, send_password_reset_email, send_verification_email
+
+User = get_user_model()
+logger = logging.getLogger("security")
+
+
+@require_http_methods(["GET", "POST"])
+@never_cache
+def register(request):
+    if request.user.is_authenticated:
+        return redirect("dashboard:home")
+
+    form = RegistrationForm(request.POST or None)
+
+    if request.method == "POST" and form.is_valid():
+        user = form.save()
+        send_verification_email(user, request)
+        logger.info("Registration: user %s created from %s", user.pk, client_ip(request))
+        return render(request, "accounts/verification_sent.html", {"email": user.email})
+
+    return render(request, "accounts/register.html", {"form": form})
+
+
+@require_http_methods(["GET"])
+@never_cache
+def verify_email(request, token):
+    """Consume a verification token, activate the account, and sign the user in.
+
+    Auto-login is safe here: possession of the emailed token already proves
+    control of the mailbox, which is exactly what a password reset proves.
+    """
+    verification = EmailVerificationToken.verify(token)
+
+    if verification is None or not verification.consume():
+        # Wrong, expired, and already-used tokens are indistinguishable on
+        # purpose — the response must not reveal which links ever existed.
+        return render(request, "accounts/verification_invalid.html", status=400)
+
+    user = verification.user
+    if not user.is_email_verified:
+        user.mark_email_verified()
+
+    login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+    logger.info("Email verified and session started for user %s", user.pk)
+    messages.success(request, "Your email is verified. Welcome.")
+    return redirect("dashboard:home")
+
+
+@require_http_methods(["GET", "POST"])
+@never_cache
+def resend_verification(request):
+    form = ResendVerificationForm(request.POST or None)
+
+    if request.method == "POST" and form.is_valid():
+        email = form.cleaned_data["email"]
+        user = User.objects.filter(email__iexact=email, email_verified_at__isnull=True).first()
+        if user is not None:
+            send_verification_email(user, request)
+        else:
+            logger.info("Verification resend requested for a non-pending address")
+        # Same response either way: whether an address has a pending account is
+        # not something an anonymous visitor gets to learn.
+        return render(request, "accounts/verification_sent.html", {"email": email})
+
+    return render(request, "accounts/resend_verification.html", {"form": form})
+
+
+@require_http_methods(["GET", "POST"])
+@never_cache
+def login_view(request):
+    if request.user.is_authenticated:
+        return redirect("dashboard:home")
+
+    form = EmailLoginForm(request, data=request.POST or None)
+    show_resend = False
+
+    if request.method == "POST":
+        if form.is_valid():
+            user = form.get_user()
+            login(request, user)
+
+            user.last_login_ip = client_ip(request)
+            user.save(update_fields=["last_login_ip"])
+
+            logger.info("Login succeeded for user %s", user.pk)
+            return redirect(request.GET.get("next") or "dashboard:home")
+
+        logger.info("Login failed for %r from %s", request.POST.get("email"), client_ip(request))
+        show_resend = any(error.code == "unverified" for error in form.non_field_errors().as_data())
+
+    return render(request, "accounts/login.html", {"form": form, "show_resend": show_resend})
+
+
+@require_http_methods(["POST"])
+def logout_view(request):
+    """POST only. A GET logout can be triggered by any <img> tag on any page."""
+    if request.user.is_authenticated:
+        logger.info("Logout for user %s", request.user.pk)
+    logout(request)
+    messages.info(request, "You have been signed out.")
+    return redirect("accounts:login")
+
+
+@require_http_methods(["GET", "POST"])
+@never_cache
+def password_reset_request(request):
+    form = PasswordResetRequestForm(request.POST or None)
+
+    if request.method == "POST" and form.is_valid():
+        email = form.cleaned_data["email"]
+        user = User.objects.filter(email__iexact=email).first()
+        if user is not None:
+            send_password_reset_email(user, request)
+        else:
+            logger.info("Password reset requested for unknown address from %s", client_ip(request))
+        # Identical response regardless — otherwise this endpoint becomes an
+        # account-existence oracle.
+        return render(request, "accounts/password_reset_sent.html", {"email": email})
+
+    return render(request, "accounts/password_reset_request.html", {"form": form})
+
+
+@require_http_methods(["GET", "POST"])
+@never_cache
+def password_reset_confirm(request, token):
+    reset = PasswordResetToken.verify(token)
+
+    if reset is None:
+        return render(request, "accounts/password_reset_invalid.html", status=400)
+
+    form = SetPasswordForm(reset.user, request.POST or None)
+
+    if request.method == "POST" and form.is_valid():
+        # Burn the token inside the POST, not at GET time: the page may have sat
+        # open for a while, and consuming it on render would strand the user.
+        if not reset.consume():
+            return render(request, "accounts/password_reset_invalid.html", status=400)
+
+        user = form.save()
+
+        # A reset proves mailbox control, which is what verification proves. An
+        # account that never clicked its verification link is verified now.
+        if not user.is_email_verified:
+            user.mark_email_verified()
+
+        update_session_auth_hash(request, user)
+        logger.info("Password reset completed for user %s", user.pk)
+        messages.success(request, "Your password has been changed. Please sign in.")
+        return redirect("accounts:login")
+
+    return render(request, "accounts/password_reset_confirm.html", {"form": form, "token": token})

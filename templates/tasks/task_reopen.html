@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Reopen {{ task.title }}{% endblock %}
+
+{% block content %}
+  <h1>Reopen this task</h1>
+  <p class="sub">
+    “{{ task.title }}” is {{ task.get_status_display }}. Reopening puts it back to
+    In progress. The reason is recorded in the audit log.
+  </p>
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% include "partials/_form.html" %}
+    <button type="submit">Reopen task</button>
+    <a class="btn ghost" href="{% url 'tasks:detail' task.pk %}">Cancel</a>
+  </form>
+{% endblock %}

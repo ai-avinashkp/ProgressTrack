@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Check your email{% endblock %}
+
+{% block content %}
+  <h1>Check your email</h1>
+  <p class="sub">
+    If <strong>{{ email }}</strong> has an account awaiting verification, a link is on its way.
+    It expires in 24 hours.
+  </p>
+
+  <div class="alert">
+    <strong>Prototype note.</strong> Email is delivered to the terminal, not to a real inbox.
+    Look at the console running <code>manage.py runserver</code> and copy the verification link
+    from there.
+  </div>
+
+  <p class="help">
+    Nothing arrived? <a href="{% url 'accounts:resend_verification' %}">Request a new link</a>.
+  </p>
+{% endblock %}

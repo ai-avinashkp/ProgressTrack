@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Branch for {{ task.title }}{% endblock %}
+
+{% block content %}
+  <h1>Set the branch</h1>
+  <p class="sub">
+    Which branch “{{ task.title }}” is being built on. The task page will then link
+    straight to it, and to a diff against the repository's default branch.
+  </p>
+
+  {% if not task.repository %}
+    <div class="alert error">
+      <strong>{{ task.project.code }} has no repository linked yet.</strong>
+      <span class="muted">
+        You can set a branch name now, but the links only appear once
+        <a href="{% url 'projects:repository_add' task.project.pk %}">a repository is added</a>.
+      </span>
+    </div>
+  {% endif %}
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% include "partials/_form.html" %}
+    <button type="submit">Save branch</button>
+    <a class="btn ghost" href="{% url 'tasks:detail' task.pk %}">Cancel</a>
+  </form>
+{% endblock %}

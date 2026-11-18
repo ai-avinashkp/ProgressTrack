@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Assign {{ task.title }}{% endblock %}
+
+{% block content %}
+  <h1>Assign this task</h1>
+  <p class="sub">
+    “{{ task.title }}” on {{ task.project.code }}. Only people already on the project can
+    be given it &mdash; a task cannot be used to put someone on a project.
+  </p>
+
+  {% if not candidates %}
+    <div class="alert">
+      <p style="margin:0 0 .5rem"><strong>Nobody on this project is available.</strong></p>
+      <p style="margin:0" class="muted">
+        Either everyone on the team already holds this task, or the project has no members.
+        <a href="{% url 'projects:assign' task.project.pk %}">Add someone to {{ task.project.code }}</a> first.
+      </p>
+    </div>
+  {% else %}
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% include "partials/_form.html" %}
+      <button type="submit">Assign</button>
+      <a class="btn ghost" href="{% url 'tasks:detail' task.pk %}">Cancel</a>
+    </form>
+
+    <h2 style="font-size:1rem;margin-top:2.5rem">Current workload</h2>
+    <p class="muted" style="font-size:.87rem;margin-top:0">
+      Tasks in progress, against a limit of {{ wip_limit }}.
+    </p>
+    <table>
+      <thead><tr><th>Employee</th><th>In progress</th></tr></thead>
+      <tbody>
+        {% for row in candidates %}
+          <tr>
+            <td>{{ row.employee.full_name }}</td>
+            <td>
+              {{ row.wip }}/{{ wip_limit }}
+              {% if row.wip == 0 %}<span class="pill ok">Free</span>
+              {% elif row.wip >= wip_limit %}<span class="pill warn">At limit</span>{% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+{% endblock %}

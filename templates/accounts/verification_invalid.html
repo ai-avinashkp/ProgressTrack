@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Link not valid{% endblock %}
+
+{% block content %}
+  <h1>That link doesn't work</h1>
+  <p class="sub">
+    Verification links are single-use and expire after 24 hours. This one has already been used,
+    has expired, or was never valid.
+  </p>
+
+  <p><a href="{% url 'accounts:resend_verification' %}">Request a new verification link</a></p>
+{% endblock %}

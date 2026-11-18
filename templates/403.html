@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Not available to you{% endblock %}
+
+{% block content %}
+  <h1>This isn't yours to open</h1>
+  <p class="sub">
+    You don't have access to this page. If you expected to, ask the manager who runs the
+    project to assign it to you — access here comes from assignment, nothing else.
+  </p>
+
+  <p><a href="{% url 'dashboard:home' %}">Back to your dashboard</a></p>
+{% endblock %}

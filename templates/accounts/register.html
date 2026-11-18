@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Create an account{% endblock %}
+
+{% block content %}
+  <h1>Create your account</h1>
+  <p class="sub">
+    Anyone can register. You'll see projects and tasks once a manager assigns them to you.
+  </p>
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% include "partials/_form.html" %}
+    <button type="submit">Create account</button>
+  </form>
+
+  <p class="help" style="margin-top:1.5rem">
+    Already have an account? <a href="{% url 'accounts:login' %}">Sign in</a>.
+  </p>
+{% endblock %}

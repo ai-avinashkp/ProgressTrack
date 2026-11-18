@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{% if subtask %}Edit brief{% else %}Add subtask{% endif %}{% endblock %}
+
+{% block content %}
+  <h1>{% if subtask %}Edit the brief{% else %}Add a subtask{% endif %}</h1>
+  <p class="sub">
+    On “{{ task.title }}”. Write what needs doing and any tips &mdash; this is what the
+    employee sees before they start. Their account of the work goes in a separate box
+    that only they can write.
+  </p>
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% include "partials/_form.html" %}
+    <button type="submit">{% if subtask %}Save brief{% else %}Add subtask{% endif %}</button>
+    <a class="btn ghost" href="{% url 'tasks:detail' task.pk %}">Cancel</a>
+  </form>
+{% endblock %}

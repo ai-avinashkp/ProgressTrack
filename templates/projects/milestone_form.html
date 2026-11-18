@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}New milestone{% endblock %}
+
+{% block content %}
+  <h1>New milestone</h1>
+  <p class="sub">A checkpoint within {{ project.code }}. Tasks can be grouped under it.</p>
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% include "partials/_form.html" %}
+    <button type="submit">Add milestone</button>
+    <a class="btn ghost" href="{% url 'projects:detail' project.pk %}">Cancel</a>
+  </form>
+{% endblock %}

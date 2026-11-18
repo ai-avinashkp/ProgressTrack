@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Status of {{ project.code }}{% endblock %}
+
+{% block content %}
+  <h1>Change status</h1>
+  <p class="sub">
+    {{ project.code }} is currently <strong>{{ project.get_status_display }}</strong>.
+    Only Draft and Active projects accept new people.
+  </p>
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% include "partials/_form.html" %}
+    <button type="submit">Change status</button>
+    <a class="btn ghost" href="{% url 'projects:detail' project.pk %}">Cancel</a>
+  </form>
+{% endblock %}

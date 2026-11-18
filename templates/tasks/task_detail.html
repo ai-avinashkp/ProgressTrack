@@ -1,0 +1,238 @@
+{% extends "base.html" %}
+{% block title %}{{ task.title }}{% endblock %}
+{% block main_class %}wide{% endblock %}
+
+{% block content %}
+  <p class="muted" style="margin:0 0 .35rem;font-size:.88rem">
+    <a href="{% url 'projects:detail' task.project.pk %}">{{ task.project.code }}</a>
+    {% if task.milestone %} &rsaquo; {{ task.milestone.name }}{% endif %}
+  </p>
+
+  <div class="spread" style="margin-bottom:1.25rem">
+    <div>
+      <h1 style="margin-bottom:.15rem">{{ task.title }}</h1>
+      <p class="sub" style="margin:0">
+        <span class="pill">{{ task.get_status_display }}</span>
+        <span class="pill">{{ task.get_priority_display }}</span>
+        {% if task.due_date %}
+          due {{ task.due_date|date:"d M Y" }}
+          {% if task.is_overdue %}<span class="pill warn">Overdue</span>{% endif %}
+        {% endif %}
+        {% if task.estimated_hours %} &middot; est. {{ task.estimated_hours }}h{% endif %}
+      </p>
+    </div>
+    <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+      {% if transitions %}<a class="btn" href="{% url 'tasks:status' task.pk %}">Change status</a>{% endif %}
+      {% if can_reopen %}<a class="btn" href="{% url 'tasks:reopen' task.pk %}">Reopen</a>{% endif %}
+      {% if can_assign %}<a class="btn ghost" href="{% url 'tasks:assign' task.pk %}">Assign</a>{% endif %}
+      {% if can_edit %}<a class="btn ghost" href="{% url 'tasks:update' task.pk %}">Edit</a>{% endif %}
+    </div>
+  </div>
+
+  {% if needs_estimate %}
+    <div class="alert error">
+      <strong>No estimate set.</strong>
+      <span class="muted">{{ task.get_priority_display }} tasks can't be assigned to anyone
+      until this task has an estimate.</span>
+    </div>
+  {% endif %}
+
+  <div class="grid" style="margin-bottom:2rem">
+    <div class="card">
+      <div class="stat">{{ task.progress_percent }}%</div>
+      <div class="stat-label">
+        {% if subtasks %}Counted from subtasks{% else %}Progress{% endif %}
+      </div>
+      <div class="meter" style="margin-top:.5rem"><span style="width:{{ task.progress_percent }}%"></span></div>
+    </div>
+    <div class="card"><div class="stat">{{ assignments|length }}</div><div class="stat-label">Assigned to</div></div>
+    <div class="card"><div class="stat">{{ updates|length }}</div><div class="stat-label">Updates</div></div>
+  </div>
+
+  {% if links.repo %}
+    <div class="card" style="margin-bottom:2rem">
+      <div class="spread">
+        <div>
+          <div class="stat-label">Source</div>
+          <a href="{{ links.repo.url }}" target="_blank" rel="noopener noreferrer">{{ links.repo.short_name }}</a>
+          {% if task.branch_name %}
+            <span class="muted">&middot;</span> <code>{{ task.branch_name }}</code>
+          {% else %}
+            <span class="muted">&middot; no branch set</span>
+          {% endif %}
+        </div>
+        {% if can_edit %}
+          <a class="btn ghost" href="{% url 'tasks:branch' task.pk %}">
+            {% if task.branch_name %}Change branch{% else %}Set branch{% endif %}
+          </a>
+        {% endif %}
+      </div>
+      {% if links.branch %}
+        {% comment %} rel=noopener noreferrer on every derived link (architecture.md §5.7). {% endcomment %}
+        <p style="margin:.75rem 0 0;display:flex;gap:1rem;flex-wrap:wrap;font-size:.9rem">
+          <a href="{{ links.branch }}" target="_blank" rel="noopener noreferrer">View branch</a>
+          {% if links.compare %}
+            <a href="{{ links.compare }}" target="_blank" rel="noopener noreferrer">Compare vs {{ links.repo.default_branch }}</a>
+          {% endif %}
+          {% if links.pull_request %}
+            <a href="{{ links.pull_request }}" target="_blank" rel="noopener noreferrer">Open pull request</a>
+          {% endif %}
+        </p>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  <div class="spread">
+    <h2 style="font-size:1.1rem">
+      Checklist
+      {% if subtasks %}<span class="muted">({{ task.progress_percent }}% done)</span>{% endif %}
+    </h2>
+    {% if can_manage_subtasks %}
+      <a class="btn ghost" href="{% url 'tasks:subtask_create' task.pk %}">Add subtask</a>
+    {% endif %}
+  </div>
+
+  {% if subtasks %}
+    <div style="margin-bottom:2rem">
+      {% for subtask in subtasks %}
+        <div class="card" style="margin-bottom:.6rem{% if subtask.is_done %};opacity:.72{% endif %}">
+          <div class="spread">
+            <div style="display:flex;gap:.7rem;align-items:flex-start;flex:1">
+              {% if can_work_subtasks %}
+                <form method="post" action="{% url 'tasks:subtask_toggle' subtask.pk %}" style="margin-top:.15rem">
+                  {% csrf_token %}
+                  <button type="submit" title="{% if subtask.is_done %}Reopen{% else %}Mark done{% endif %}"
+                          style="background:none;border:0;cursor:pointer;font-size:1.15rem;padding:0;color:inherit">
+                    {% if subtask.is_done %}&#9745;{% else %}&#9744;{% endif %}
+                  </button>
+                </form>
+              {% else %}
+                <span style="font-size:1.15rem">{% if subtask.is_done %}&#9745;{% else %}&#9744;{% endif %}</span>
+              {% endif %}
+
+              <div style="flex:1">
+                <strong {% if subtask.is_done %}style="text-decoration:line-through"{% endif %}>{{ subtask.title }}</strong>
+                <span class="pill">{{ subtask.get_status_display }}</span>
+
+                {% if subtask.guidance_md %}
+                  <div class="muted" style="margin-top:.45rem;font-size:.89rem;white-space:pre-wrap;border-left:2px solid var(--line);padding-left:.7rem">
+                    <strong style="font-size:.76rem;text-transform:uppercase;letter-spacing:.04em">What to do</strong><br>
+                    {{ subtask.guidance_md }}
+                  </div>
+                {% endif %}
+
+                {% if subtask.completion_md %}
+                  <div style="margin-top:.55rem;font-size:.89rem;white-space:pre-wrap;border-left:2px solid var(--accent);padding-left:.7rem">
+                    <strong style="font-size:.76rem;text-transform:uppercase;letter-spacing:.04em">What was done</strong><br>
+                    {{ subtask.completion_md }}
+                    {% if subtask.completed_by %}
+                      <div class="muted" style="margin-top:.3rem;font-size:.82rem">
+                        {{ subtask.completed_by.full_name }} &middot; {{ subtask.completed_at|date:"d M Y, H:i" }}
+                      </div>
+                    {% endif %}
+                  </div>
+                {% elif can_work_subtasks %}
+                  <div class="muted" style="margin-top:.45rem;font-size:.85rem">
+                    Not written up yet &mdash; ticking the box will ask what you did.
+                  </div>
+                {% endif %}
+              </div>
+            </div>
+
+            <div style="display:flex;gap:.4rem;flex-wrap:wrap">
+              {% if can_work_subtasks %}
+                <a class="btn ghost" href="{% url 'tasks:subtask_complete' subtask.pk %}">
+                  {% if subtask.completion_md %}Edit notes{% else %}Write up{% endif %}
+                </a>
+              {% endif %}
+              {% if can_manage_subtasks %}
+                <a class="btn ghost" href="{% url 'tasks:subtask_update' subtask.pk %}">Brief</a>
+                <form method="post" action="{% url 'tasks:subtask_delete' subtask.pk %}">
+                  {% csrf_token %}
+                  <button class="btn danger" type="submit">Remove</button>
+                </form>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="muted" style="margin-bottom:2rem">
+      No subtasks yet.
+      {% if can_manage_subtasks %}
+        Break the work down and progress will be counted from what's finished,
+        rather than estimated.
+      {% else %}
+        Progress is counted from finished subtasks once your manager adds them.
+      {% endif %}
+    </p>
+  {% endif %}
+
+  {% if task.description_md %}
+    {% comment %} Escaped until the Phase 6 markdown-it-py -> nh3 pipeline exists. {% endcomment %}
+    <div class="card" style="margin-bottom:2rem;white-space:pre-wrap">{{ task.description_md }}</div>
+  {% endif %}
+
+  <h2 style="font-size:1.1rem">Assigned to</h2>
+  {% if assignments %}
+    <table style="margin-bottom:2rem">
+      <tbody>
+        {% for a in assignments %}
+          <tr>
+            <td>{{ a.employee.full_name }}<br><span class="muted">{{ a.employee.email }}</span></td>
+            <td class="muted">since {{ a.assigned_at|date:"d M Y" }}<br>by {{ a.assigned_by.full_name }}</td>
+            <td style="text-align:right">
+              {% if can_assign %}
+                <form method="post" action="{% url 'tasks:unassign' task.pk a.pk %}">
+                  {% csrf_token %}
+                  <button class="btn danger" type="submit">Take off</button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted" style="margin-bottom:2rem">
+      Nobody holds this task yet. Until someone does, it is invisible to every employee.
+    </p>
+  {% endif %}
+
+  {% if past_assignments %}
+    <details style="margin-bottom:2rem">
+      <summary class="muted" style="cursor:pointer">Previously held by ({{ past_assignments|length }})</summary>
+      <table style="margin-top:.75rem">
+        <tbody>
+          {% for a in past_assignments %}
+            <tr>
+              <td>{{ a.employee.full_name }}</td>
+              <td class="muted">{{ a.assigned_at|date:"d M Y" }} &ndash; {{ a.unassigned_at|date:"d M Y" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </details>
+  {% endif %}
+
+  <h2 style="font-size:1.1rem">Updates</h2>
+  {% if updates %}
+    <table>
+      <tbody>
+        {% for update in updates %}
+          <tr>
+            <td>{{ update.author.full_name }}</td>
+            <td><span class="pill">{{ update.get_status_display }}</span></td>
+            <td class="muted">{{ update.progress_percent }}% &middot; {{ update.hours_spent }}h</td>
+            <td class="muted">{{ update.created_at|date:"d M Y" }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted">
+      No updates yet. Writing them &mdash; Markdown plus screenshots &mdash; arrives in Phase 6.
+    </p>
+  {% endif %}
+{% endblock %}

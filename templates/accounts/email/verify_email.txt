@@ -1,0 +1,20 @@
+Hi {{ user.full_name }},
+
+Confirm your email address to activate your Employee Project Progress account:
+
+    {{ verify_url }}
+
+This link can be used once and expires in {{ expiry_hours }} hours. Requesting a
+new link invalidates this one.
+
+{# ASCII only: the console backend prints this straight to a Windows terminal, #}
+{# where cp1252 turns typographic dashes and quotes into replacement chars.    #}
+Once you're in, you'll see projects and tasks here as soon as your manager
+assigns them to you. Until then your dashboard will be empty. That is expected,
+not a fault.
+
+If you didn't create this account, ignore this email. The address will not be
+activated without someone clicking the link above.
+
+--
+Employee Project Progress

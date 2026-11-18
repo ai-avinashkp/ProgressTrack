@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}{{ subtask.title }}{% endblock %}
+
+{% block content %}
+  <p class="muted" style="margin:0 0 .35rem;font-size:.88rem">
+    <a href="{% url 'tasks:detail' subtask.task.pk %}">{{ subtask.task.title }}</a>
+  </p>
+  <h1>{{ subtask.title }}</h1>
+
+  {% if subtask.guidance_md %}
+    <div class="card" style="margin-bottom:1.5rem;white-space:pre-wrap">
+      <div class="stat-label" style="margin-bottom:.4rem">What to do</div>
+      {{ subtask.guidance_md }}
+    </div>
+  {% endif %}
+
+  <p class="sub">
+    Write what you did and how you did it. This is the record of the work &mdash; it is what
+    your manager reads, and what someone will read in six months trying to understand
+    the change.
+  </p>
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% include "partials/_form.html" %}
+    <button type="submit">Save</button>
+    <a class="btn ghost" href="{% url 'tasks:detail' subtask.task.pk %}">Cancel</a>
+  </form>
+{% endblock %}

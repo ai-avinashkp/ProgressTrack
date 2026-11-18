@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+{% block title %}{{ project.code }}{% endblock %}
+{% block main_class %}wide{% endblock %}
+
+{% block content %}
+  <div class="spread" style="margin-bottom:1.25rem">
+    <div>
+      <h1 style="margin-bottom:.15rem">{{ project.code }} &middot; {{ project.name }}</h1>
+      <p class="sub" style="margin:0">
+        <span class="pill">{{ project.get_status_display }}</span>
+        Owned by {{ project.owner.full_name }}
+        {% if project.due_date %}
+          &middot; due {{ project.due_date|date:"d M Y" }}
+          {% if project.is_overdue %}<span class="pill warn">Overdue</span>{% endif %}
+        {% endif %}
+      </p>
+    </div>
+    <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+      {% if can_assign %}<a class="btn" href="{% url 'projects:assign' project.pk %}">Add someone</a>{% endif %}
+      {% if can_edit %}
+        <a class="btn ghost" href="{% url 'projects:update' project.pk %}">Edit</a>
+        <a class="btn ghost" href="{% url 'projects:status' project.pk %}">Status</a>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if project.description_md %}
+    {% comment %}
+      Plain text until Phase 6 lands markdown-it-py + nh3. Rendering raw
+      description_md as HTML here would be exactly the XSS hole the pipeline exists
+      to close, so it stays escaped.
+    {% endcomment %}
+    <div class="card" style="margin-bottom:1.5rem;white-space:pre-wrap">{{ project.description_md }}</div>
+  {% endif %}
+
+  <div class="grid" style="margin-bottom:2rem">
+    <div class="card">
+      <div class="stat">{{ rollup.percent }}%</div>
+      <div class="stat-label">Progress</div>
+      <div class="meter" style="margin-top:.5rem"><span style="width:{{ rollup.percent }}%"></span></div>
+    </div>
+    <div class="card"><div class="stat">{{ rollup.open }}</div><div class="stat-label">Open tasks</div></div>
+    <div class="card"><div class="stat">{{ rollup.done }}</div><div class="stat-label">Done</div></div>
+    <div class="card"><div class="stat">{{ rollup.overdue }}</div><div class="stat-label">Overdue</div></div>
+    <div class="card"><div class="stat">{{ rollup.blocked }}</div><div class="stat-label">Blocked</div></div>
+  </div>
+
+  <div class="spread">
+    <h2 style="font-size:1.1rem">Source</h2>
+    {% if can_manage_repos %}
+      <a class="btn ghost" href="{% url 'projects:repository_add' project.pk %}">Link repository</a>
+    {% endif %}
+  </div>
+  {% if repositories %}
+    <table style="margin-bottom:2rem">
+      <tbody>
+        {% for repo in repositories %}
+          <tr>
+            <td>
+              {% comment %} URL is https-only and host-checked at the form (§5.7). {% endcomment %}
+              <a href="{{ repo.url }}" target="_blank" rel="noopener noreferrer">{{ repo.short_name }}</a>
+              {% if repo.is_primary %}<span class="pill ok">Primary</span>{% endif %}
+            </td>
+            <td class="muted">{{ repo.get_provider_display }} &middot; <code>{{ repo.default_branch }}</code></td>
+            <td style="text-align:right">
+              {% if can_manage_repos %}
+                <form method="post" action="{% url 'projects:repository_delete' project.pk repo.pk %}">
+                  {% csrf_token %}
+                  <button class="btn danger" type="submit">Unlink</button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted" style="margin-bottom:2rem">
+      No repository linked. Tasks can still name a branch, but there's nothing to link it to yet.
+    </p>
+  {% endif %}
+
+  <h2 style="font-size:1.1rem">Team ({{ assignments|length }})</h2>
+  {% if assignments %}
+    <table style="margin-bottom:2rem">
+      <thead>
+        <tr><th>Name</th><th>Role</th><th>Allocation</th><th>Since</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for a in assignments %}
+          <tr>
+            <td>{{ a.employee.full_name }}<br><span class="muted">{{ a.employee.email }}</span></td>
+            <td>{{ a.get_role_on_project_display }}</td>
+            <td>{{ a.allocation_percent }}%</td>
+            <td class="muted">{{ a.assigned_at|date:"d M Y" }}</td>
+            <td>
+              {% if can_unassign %}
+                <form method="post" action="{% url 'projects:unassign' project.pk a.pk %}">
+                  {% csrf_token %}
+                  <button class="btn danger" type="submit">Remove</button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <div class="alert" style="margin-bottom:2rem">
+      <p style="margin:0" class="muted">
+        Nobody is assigned yet. Until someone is, this project is invisible to every employee.
+      </p>
+    </div>
+  {% endif %}
+
+  {% if past_assignments %}
+    <details style="margin-bottom:2rem">
+      <summary class="muted" style="cursor:pointer">Previously on this project ({{ past_assignments|length }})</summary>
+      <table style="margin-top:.75rem">
+        <tbody>
+          {% for a in past_assignments %}
+            <tr>
+              <td>{{ a.employee.full_name }}</td>
+              <td class="muted">{{ a.assigned_at|date:"d M Y" }} &ndash; {{ a.unassigned_at|date:"d M Y" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </details>
+  {% endif %}
+
+  <div class="spread">
+    <h2 style="font-size:1.1rem">Tasks ({{ tasks|length }})</h2>
+    <div style="display:flex;gap:.5rem">
+      {% if can_edit %}
+        <a class="btn" href="{% url 'tasks:create' project.pk %}">New task</a>
+        <a class="btn ghost" href="{% url 'projects:milestone_create' project.pk %}">Add milestone</a>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if tasks %}
+    <table>
+      <thead><tr><th>Task</th><th>Status</th><th>Priority</th><th>Progress</th><th>Due</th></tr></thead>
+      <tbody>
+        {% for task in tasks %}
+          <tr>
+            <td><a href="{% url 'tasks:detail' task.pk %}">{{ task.title }}</a></td>
+            <td><span class="pill">{{ task.get_status_display }}</span></td>
+            <td class="muted">{{ task.get_priority_display }}</td>
+            <td>{{ task.progress_percent }}%</td>
+            <td class="muted">
+              {% if task.due_date %}{{ task.due_date|date:"d M Y" }}{% else %}&mdash;{% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted">
+      {% if user.is_employee %}
+        No tasks on this project are assigned to you. Being on a project doesn't
+        show you its other work.
+      {% else %}
+        No tasks yet. Task management arrives in Phase 4.
+      {% endif %}
+    </p>
+  {% endif %}
+
+  {% if milestones %}
+    <h2 style="font-size:1.1rem;margin-top:2rem">Milestones</h2>
+    <table>
+      <tbody>
+        {% for m in milestones %}
+          <tr>
+            <td>{{ m.name }}</td>
+            <td class="muted">{% if m.due_date %}{{ m.due_date|date:"d M Y" }}{% else %}&mdash;{% endif %}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+{% endblock %}

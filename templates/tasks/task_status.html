@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Move {{ task.title }}{% endblock %}
+
+{% block content %}
+  <h1>Change status</h1>
+  <p class="sub">
+    “{{ task.title }}” is <strong>{{ task.get_status_display }}</strong>.
+    {% if user.is_employee %}
+      Marking work Done is your manager's call &mdash; move it to In review when it's ready.
+    {% endif %}
+  </p>
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% include "partials/_form.html" %}
+    <button type="submit">Move task</button>
+    <a class="btn ghost" href="{% url 'tasks:detail' task.pk %}">Cancel</a>
+  </form>
+{% endblock %}

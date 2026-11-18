@@ -1,0 +1,540 @@
+"""Tasks, their assignment, and the progress updates employees write.
+
+TaskUpdate is the core artifact of the whole system: what an employee did, in
+Markdown, with screenshots as evidence. Once submitted it is append-only.
+"""
+
+import uuid
+
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
+from django.db import models
+from django.db.models import Q
+from django.utils.timezone import now
+
+from apps.accounts.models import Role
+from apps.core.models import SoftDeleteModel, SoftDeleteQuerySet, TimeStampedModel, UUIDModel
+from apps.projects.models import Milestone, Project
+from apps.projects.repos import validate_branch_name
+
+
+class TaskStatus(models.TextChoices):
+    TODO = "TODO", "To do"
+    IN_PROGRESS = "IN_PROGRESS", "In progress"
+    BLOCKED = "BLOCKED", "Blocked"
+    IN_REVIEW = "IN_REVIEW", "In review"
+    DONE = "DONE", "Done"
+    CANCELLED = "CANCELLED", "Cancelled"
+
+
+#: A task in one of these states takes no further assignment or updates.
+CLOSED_STATUSES = {TaskStatus.DONE, TaskStatus.CANCELLED}
+
+#: What counts against an employee's WIP limit (§7, task rule 5).
+WIP_STATUSES = {TaskStatus.IN_PROGRESS}
+
+
+class Priority(models.TextChoices):
+    LOW = "LOW", "Low"
+    MEDIUM = "MEDIUM", "Medium"
+    HIGH = "HIGH", "High"
+    URGENT = "URGENT", "Urgent"
+
+
+#: Priorities that require an effort estimate before assignment (§7, rule 7).
+ESTIMATE_REQUIRED_PRIORITIES = {Priority.HIGH, Priority.URGENT}
+
+
+class UpdateStatus(models.TextChoices):
+    DRAFT = "DRAFT", "Draft"
+    SUBMITTED = "SUBMITTED", "Submitted"
+    APPROVED = "APPROVED", "Approved"
+    CHANGES_REQUESTED = "CHANGES_REQUESTED", "Changes requested"
+
+
+class TaskQuerySet(SoftDeleteQuerySet):
+    def visible_to(self, user):
+        """Narrow to the tasks `user` may see.
+
+        Note what this deliberately does *not* do for employees: being on a
+        project does not reveal the project's tasks. Visibility is per-task, so
+        an employee sees only the work actually handed to them.
+        """
+        if not user.is_authenticated:
+            return self.none()
+
+        if user.is_superuser or user.has_perm("tasks.view_all_tasks"):
+            return self
+
+        if user.role == Role.MANAGER:
+            visible = Q(project__owner=user) | Q(
+                assignments__employee=user, assignments__unassigned_at__isnull=True
+            )
+            if user.has_perm("tasks.view_team_tasks"):
+                visible |= Q(
+                    assignments__employee__manager=user,
+                    assignments__unassigned_at__isnull=True,
+                )
+            return self.filter(visible).distinct()
+
+        return self.filter(
+            assignments__employee=user,
+            assignments__unassigned_at__isnull=True,
+        ).distinct()
+
+
+class TaskManager(models.Manager.from_queryset(TaskQuerySet)):
+    def get_queryset(self):
+        return super().get_queryset().filter(deleted_at__isnull=True)
+
+
+class Task(UUIDModel, TimeStampedModel, SoftDeleteModel):
+    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name="tasks")
+    milestone = models.ForeignKey(
+        Milestone, null=True, blank=True, on_delete=models.SET_NULL, related_name="tasks"
+    )
+
+    title = models.CharField(max_length=200)
+    description_md = models.TextField(blank=True)
+    description_html = models.TextField(blank=True, editable=False)
+
+    status = models.CharField(
+        max_length=16, choices=TaskStatus.choices, default=TaskStatus.TODO, db_index=True
+    )
+    priority = models.CharField(max_length=8, choices=Priority.choices, default=Priority.MEDIUM)
+
+    estimated_hours = models.DecimalField(
+        max_digits=6,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(0)],
+    )
+    due_date = models.DateField(null=True, blank=True)
+
+    # Mirrors the most recently *approved* update. An employee's own claim never
+    # moves this — only a manager's approval does.
+    progress_percent = models.PositiveSmallIntegerField(
+        default=0, validators=[MaxValueValidator(100)]
+    )
+
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="created_tasks"
+    )
+
+    # Which branch this task's work happens on (§5.7). The repository itself is
+    # on the project; a task only names the branch.
+    branch_name = models.CharField(
+        max_length=255,
+        blank=True,
+        validators=[validate_branch_name],
+        help_text="e.g. feat/login-flow",
+    )
+
+    objects = TaskManager()
+    all_objects = models.Manager.from_queryset(TaskQuerySet)()
+
+    class Meta:
+        ordering = ["-created_at"]
+        permissions = [
+            ("assign_task", "Can assign a task to an employee"),
+            ("reassign_task", "Can move a task to a different employee"),
+            ("view_team_tasks", "Can view tasks of direct reports"),
+            ("view_all_tasks", "Can view every task"),
+            ("reopen_task", "Can reopen a completed task"),
+        ]
+
+    def __str__(self):
+        return self.title
+
+    def clean(self):
+        super().clean()
+        if (
+            self.due_date
+            and self.project_id
+            and self.project.due_date
+            and self.due_date > self.project.due_date
+        ):
+            raise ValidationError({"due_date": "A task cannot be due after its project is due."})
+
+    @property
+    def is_closed(self):
+        return self.status in CLOSED_STATUSES
+
+    @property
+    def is_overdue(self):
+        return bool(self.due_date and self.due_date < now().date() and not self.is_closed)
+
+    def active_assignments(self):
+        return self.assignments.filter(unassigned_at__isnull=True)
+
+    def is_assigned_to(self, user):
+        return self.assignments.filter(employee=user, unassigned_at__isnull=True).exists()
+
+    def last_approved_update(self):
+        return self.updates.filter(status=UpdateStatus.APPROVED).order_by("-submitted_at").first()
+
+    # -- progress ----------------------------------------------------------
+
+    def recalculate_progress(self, save=True):
+        """Recompute progress from finished subtasks.
+
+        This is the whole point of subtasks: progress is *counted*, not claimed.
+        A self-reported percentage is the weakest possible signal — the classic
+        "90% done for 90% of the schedule" — whereas finished units of work
+        cannot be flattered.
+
+        A task with no subtasks keeps whatever its last approved update carried,
+        so the field never silently resets to zero for work tracked the old way.
+        """
+        total = self.subtasks.count()
+
+        if total:
+            done = self.subtasks.filter(status=SubtaskStatus.DONE).count()
+            percent = round(100 * done / total)
+        else:
+            approved = self.last_approved_update()
+            percent = approved.progress_percent if approved else self.progress_percent
+
+        if percent != self.progress_percent:
+            self.progress_percent = percent
+            if save:
+                # update_fields: never write the whole row from a signal, or a
+                # concurrent edit elsewhere gets clobbered.
+                super().save(update_fields=["progress_percent", "updated_at"])
+
+        return percent
+
+    @property
+    def has_subtasks(self):
+        return self.subtasks.exists()
+
+    @property
+    def open_subtask_count(self):
+        return self.subtasks.exclude(status=SubtaskStatus.DONE).count()
+
+    @property
+    def repository(self):
+        """The project's primary repository, if it has one."""
+        return self.project.repositories.filter(is_primary=True).first()
+
+    def branch_links(self):
+        """(branch, compare, pull-request) URLs, or Nones when unavailable."""
+        repo = self.repository
+        if not repo or not self.branch_name:
+            return {"repo": repo, "branch": None, "compare": None, "pull_request": None}
+        return {
+            "repo": repo,
+            "branch": repo.branch_link(self.branch_name),
+            "compare": repo.compare_link(self.branch_name),
+            "pull_request": repo.pull_request_link(self.branch_name),
+        }
+
+
+class SubtaskStatus(models.TextChoices):
+    TODO = "TODO", "To do"
+    IN_PROGRESS = "IN_PROGRESS", "In progress"
+    BLOCKED = "BLOCKED", "Blocked"
+    DONE = "DONE", "Done"
+
+
+class Subtask(UUIDModel, TimeStampedModel, SoftDeleteModel):
+    """One thing someone actually does.
+
+    Where the manager's instructions and the employee's account of the work meet:
+    `guidance_md` is written by the manager before the work, `completion_md` by
+    the employee after it.
+
+    The employee owns this record's status — they may tick, untick and re-status
+    freely, because a person must be able to correct themselves. The manager owns
+    the parent Task's status. Same division as §7, one level down: an employee
+    may say "I finished this piece", never "this task is Done".
+    """
+
+    task = models.ForeignKey(Task, on_delete=models.CASCADE, related_name="subtasks")
+    title = models.CharField(max_length=255)
+
+    # Manager -> employee: what to do, and tips for doing it.
+    guidance_md = models.TextField(
+        blank=True, help_text="What to do, and any tips. Written by the manager."
+    )
+    guidance_html = models.TextField(blank=True, editable=False)
+
+    # Employee -> manager: what I did, and how I did it.
+    completion_md = models.TextField(
+        blank=True, help_text="What you did and how you did it. Required to mark this done."
+    )
+    completion_html = models.TextField(blank=True, editable=False)
+
+    status = models.CharField(
+        max_length=16, choices=SubtaskStatus.choices, default=SubtaskStatus.TODO, db_index=True
+    )
+    order = models.PositiveSmallIntegerField(default=0)
+
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="created_subtasks"
+    )
+    completed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="completed_subtasks",
+    )
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["order", "created_at"]
+
+    def __str__(self):
+        return self.title
+
+    def clean(self):
+        super().clean()
+        # The rule that makes the checkbox mean something: a completion claim
+        # with no account of the work is a number, not evidence.
+        if self.status == SubtaskStatus.DONE and not self.completion_md.strip():
+            raise ValidationError(
+                {"completion_md": "Say what you did and how before marking this done."}
+            )
+
+    @property
+    def is_done(self):
+        return self.status == SubtaskStatus.DONE
+
+    @property
+    def is_documented(self):
+        return bool(self.completion_md.strip())
+
+    def mark_done(self, by):
+        self.status = SubtaskStatus.DONE
+        self.completed_by = by
+        self.completed_at = now()
+        self.save(update_fields=["status", "completed_by", "completed_at", "updated_at"])
+
+    def reopen(self, status=SubtaskStatus.IN_PROGRESS):
+        """Untick. The explanation is kept — it is still true of the work done."""
+        self.status = status
+        self.completed_by = None
+        self.completed_at = None
+        self.save(update_fields=["status", "completed_by", "completed_at", "updated_at"])
+
+
+class TaskAssignmentQuerySet(models.QuerySet):
+    def active(self):
+        return self.filter(unassigned_at__isnull=True)
+
+
+class TaskAssignment(UUIDModel, TimeStampedModel):
+    task = models.ForeignKey(Task, on_delete=models.CASCADE, related_name="assignments")
+    employee = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="task_assignments"
+    )
+    assigned_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="task_assignments_made"
+    )
+    assigned_at = models.DateTimeField(default=now)
+    unassigned_at = models.DateTimeField(null=True, blank=True)
+
+    objects = TaskAssignmentQuerySet.as_manager()
+
+    class Meta:
+        ordering = ["-assigned_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["task", "employee"],
+                condition=Q(unassigned_at__isnull=True),
+                name="unique_active_task_assignment",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.employee} on {self.task.title}"
+
+    @property
+    def is_active(self):
+        return self.unassigned_at is None
+
+    def unassign(self):
+        if self.is_active:
+            self.unassigned_at = now()
+            self.save(update_fields=["unassigned_at"])
+
+
+class TaskUpdateQuerySet(SoftDeleteQuerySet):
+    def visible_to(self, user):
+        if not user.is_authenticated:
+            return self.none()
+
+        if user.is_superuser or user.has_perm("tasks.view_all_updates"):
+            return self
+
+        if user.role == Role.MANAGER:
+            return self.filter(Q(task__project__owner=user) | Q(author=user)).distinct()
+
+        # Employees see updates on tasks assigned to them, plus anything they
+        # wrote (which survives being unassigned from the task afterwards).
+        return self.filter(
+            Q(author=user)
+            | Q(task__assignments__employee=user, task__assignments__unassigned_at__isnull=True)
+        ).distinct()
+
+    def pending_review(self):
+        return self.filter(status=UpdateStatus.SUBMITTED)
+
+
+class TaskUpdateManager(models.Manager.from_queryset(TaskUpdateQuerySet)):
+    def get_queryset(self):
+        return super().get_queryset().filter(deleted_at__isnull=True)
+
+
+class TaskUpdate(UUIDModel, TimeStampedModel, SoftDeleteModel):
+    """What an employee did, in their own words, with evidence.
+
+    Append-only once submitted: corrections are new updates, never edits. A
+    progress log that can be rewritten after the fact is not an audit trail.
+    """
+
+    task = models.ForeignKey(Task, on_delete=models.CASCADE, related_name="updates")
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="task_updates"
+    )
+
+    body_md = models.TextField(help_text="Markdown, as typed. The source of truth.")
+    # Generated by the sanitizer in Phase 6 and never accepted from a client.
+    body_html = models.TextField(blank=True, editable=False)
+    # Separate field rather than a heading inside body_md, so blockers are
+    # queryable for the manager's "who is stuck" view.
+    blockers_md = models.TextField(blank=True)
+
+    hours_spent = models.DecimalField(
+        max_digits=5, decimal_places=2, default=0, validators=[MinValueValidator(0)]
+    )
+    progress_percent = models.PositiveSmallIntegerField(
+        default=0, validators=[MaxValueValidator(100)]
+    )
+    # Progress going backwards is allowed, but never silently (§7, rule 4).
+    is_regression = models.BooleanField(default=False)
+    regression_reason = models.TextField(blank=True)
+
+    status = models.CharField(
+        max_length=20, choices=UpdateStatus.choices, default=UpdateStatus.DRAFT, db_index=True
+    )
+    # The day the work happened, which is not the day it was written up.
+    work_date = models.DateField(default=None, null=True, blank=True)
+    submitted_at = models.DateTimeField(null=True, blank=True)
+
+    objects = TaskUpdateManager()
+    all_objects = models.Manager.from_queryset(TaskUpdateQuerySet)()
+
+    class Meta:
+        ordering = ["-created_at"]
+        permissions = [
+            ("review_update", "Can approve or request changes on an update"),
+            ("view_all_updates", "Can view every update"),
+            ("export_updates", "Can export updates"),
+        ]
+
+    def __str__(self):
+        return f"Update on {self.task.title} by {self.author}"
+
+    def clean(self):
+        super().clean()
+        if self.is_regression and not self.regression_reason.strip():
+            raise ValidationError({"regression_reason": "Explain why progress went backwards."})
+
+    @property
+    def is_editable(self):
+        """Only drafts. Everything else is history."""
+        return self.status == UpdateStatus.DRAFT
+
+    @property
+    def is_awaiting_review(self):
+        return self.status == UpdateStatus.SUBMITTED
+
+    def mark_submitted(self):
+        self.status = UpdateStatus.SUBMITTED
+        self.submitted_at = now()
+        self.save(update_fields=["status", "submitted_at"])
+
+
+def screenshot_upload_path(instance, filename):
+    """media/screenshots/<project>/<task>/<yyyy>/<mm>/<uuid>.<ext>
+
+    The user's filename is discarded: it is attacker-controlled, may collide,
+    and can carry a misleading extension.
+    """
+    extension = filename.rsplit(".", 1)[-1].lower() if "." in filename else "bin"
+    task = instance.parent_task
+    stamp = now()
+    return (
+        f"screenshots/{task.project.code}/{task.pk}/"
+        f"{stamp:%Y}/{stamp:%m}/{uuid.uuid4()}.{extension}"
+    )
+
+
+class Screenshot(UUIDModel, TimeStampedModel):
+    """Evidence, attached to a subtask or to a periodic update.
+
+    Normally a subtask: evidence belongs next to the specific piece of work it
+    evidences. The `update` FK stays for the periodic summary layer, and a check
+    constraint enforces exactly one parent — a screenshot belonging to both, or
+    to neither, is a bug waiting to be rendered somewhere it should not be.
+
+    Not a public file. Phase 6 serves these through a permission-checked view;
+    an unguarded MEDIA_URL would make every screenshot readable by URL alone.
+    """
+
+    subtask = models.ForeignKey(
+        "Subtask", null=True, blank=True, on_delete=models.CASCADE, related_name="screenshots"
+    )
+    update = models.ForeignKey(
+        TaskUpdate, null=True, blank=True, on_delete=models.CASCADE, related_name="screenshots"
+    )
+    image = models.ImageField(upload_to=screenshot_upload_path)
+    thumbnail = models.ImageField(upload_to="thumbnails/", null=True, blank=True)
+    caption = models.CharField(max_length=255, blank=True)
+
+    width = models.PositiveIntegerField(null=True, blank=True)
+    height = models.PositiveIntegerField(null=True, blank=True)
+    byte_size = models.PositiveIntegerField(null=True, blank=True)
+    content_type = models.CharField(max_length=64, blank=True)
+    # Set from the file's actual bytes, for per-update deduplication.
+    checksum_sha256 = models.CharField(max_length=64, blank=True, db_index=True)
+
+    order = models.PositiveSmallIntegerField(default=0)
+    # False until the Celery task has stripped EXIF and built a thumbnail.
+    is_processed = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["order", "created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["update", "checksum_sha256"],
+                condition=~Q(checksum_sha256="") & Q(update__isnull=False),
+                name="unique_screenshot_per_update",
+            ),
+            models.UniqueConstraint(
+                fields=["subtask", "checksum_sha256"],
+                condition=~Q(checksum_sha256="") & Q(subtask__isnull=False),
+                name="unique_screenshot_per_subtask",
+            ),
+            # Exactly one parent. Belonging to both would make the permission
+            # question ambiguous; belonging to neither would orphan the file.
+            models.CheckConstraint(
+                condition=(
+                    Q(subtask__isnull=False, update__isnull=True)
+                    | Q(subtask__isnull=True, update__isnull=False)
+                ),
+                name="screenshot_has_exactly_one_parent",
+            ),
+        ]
+
+    def __str__(self):
+        return self.caption or f"Screenshot {self.pk}"
+
+    @property
+    def parent_task(self):
+        """The Task this evidence ultimately belongs to, whichever parent it has."""
+        return self.subtask.task if self.subtask_id else self.update.task
