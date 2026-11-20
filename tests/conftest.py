@@ -9,6 +9,17 @@ from tests.factories import (
 )
 
 
+@pytest.fixture(autouse=True)
+def _fresh_cache():
+    """The test cache is in-process memory; without this, failed-login counters
+    from one test would lock out the next."""
+    from django.core.cache import cache
+
+    cache.clear()
+    yield
+    cache.clear()
+
+
 @pytest.fixture
 def password():
     from tests.factories import DEFAULT_PASSWORD

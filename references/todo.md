@@ -458,7 +458,8 @@ Redis can be wired earlier for caching; the worker lands here.
 - [ ] `manage.py check --deploy` clean under `settings/prod`
 - [ ] CSP headers (`default-src 'self'`, no inline scripts); verify Alpine CSP build works under it
 - [ ] Security headers: HSTS, `nosniff`, `X-Frame-Options: DENY`, secure cookies
-- [ ] Login lockout: 5 failures / 15 min, per email **and** per IP
+- [x] Login lockout: 5 failures / 15 min, per email **and** per IP — *pulled forward, 2026-11-20* (`apps/accounts/throttle.py`). Refused before the password is checked; identical for unknown addresses; only wrong passwords count; success clears the email counter, never the IP one; audited with an email hash, not the address. Unlock: People page button or `manage.py unlock_login`.
+- [ ] **Deploy note for the lockout**: it keys on `REMOTE_ADDR`. Behind nginx/a load balancer every request shares the proxy's IP — set `REMOTE_ADDR` from the proxy's `X-Forwarded-For` in a trusted-proxy middleware first, or the per-IP limit locks everyone out together.
 - [ ] Audit-log viewer for admins (read-only, filterable)
 - [ ] Structured logging; separate security log
 - [ ] `≥80%` overall coverage, `100%` on `policy.py`

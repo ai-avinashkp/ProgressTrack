@@ -120,6 +120,8 @@ class AuditAction(models.TextChoices):
     UPDATE_REVIEWED = "UPDATE_REVIEWED", "Update reviewed"
     LIMIT_OVERRIDDEN = "LIMIT_OVERRIDDEN", "Assignment limit overridden"
     PERMISSION_DENIED = "PERMISSION_DENIED", "Permission denied"
+    LOGIN_LOCKED = "LOGIN_LOCKED", "Sign-in locked after repeated failures"
+    LOGIN_UNLOCKED = "LOGIN_UNLOCKED", "Sign-in lock cleared"
     IMPERSONATION = "IMPERSONATION", "User impersonated"
 
 

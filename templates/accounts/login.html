@@ -5,6 +5,15 @@
   <h1>Sign in</h1>
   <p class="sub">Use the email address you registered with.</p>
 
+  {% if locked_minutes %}
+    {% comment %} Same wording whether or not the address has an account. {% endcomment %}
+    <div class="alert error">
+      <strong>Too many failed sign-in attempts.</strong>
+      <span class="muted">Try again in {{ locked_minutes }} minutes, or
+        <a href="{% url 'accounts:password_reset' %}">reset your password</a>.</span>
+    </div>
+  {% endif %}
+
   <form method="post" novalidate>
     {% csrf_token %}
     {% include "partials/_form.html" %}

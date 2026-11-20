@@ -9,6 +9,9 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
+from apps.core.models import AuditAction, record_audit
+
+from . import throttle
 from .forms import (
     EmailLoginForm,
     PasswordResetRequestForm,
@@ -108,9 +111,29 @@ def login_view(request):
     show_resend = False
 
     if request.method == "POST":
+        email = (request.POST.get("email") or "").strip().lower()
+        # REMOTE_ADDR, not client_ip(): X-Forwarded-For is client-supplied, and
+        # trusting it here would let an attacker pick a fresh IP per request.
+        # Behind a proxy, set REMOTE_ADDR from the proxy's header in middleware.
+        ip = request.META.get("REMOTE_ADDR")
+
+        if email and throttle.is_locked(email, ip):
+            # Refused before the password is looked at: no signal either way.
+            logger.warning("Login refused while locked: %r from %s", email, ip)
+            return render(
+                request,
+                "accounts/login.html",
+                {
+                    "form": EmailLoginForm(request, initial={"email": email}),
+                    "locked_minutes": throttle.window_minutes(),
+                },
+                status=429,
+            )
+
         if form.is_valid():
             user = form.get_user()
             login(request, user)
+            throttle.record_success(email)
 
             user.last_login_ip = client_ip(request)
             user.save(update_fields=["last_login_ip"])
@@ -118,8 +141,20 @@ def login_view(request):
             logger.info("Login succeeded for user %s", user.pk)
             return redirect(_safe_next(request) or "dashboard:home")
 
-        logger.info("Login failed for %r from %s", request.POST.get("email"), client_ip(request))
-        show_resend = any(error.code == "unverified" for error in form.non_field_errors().as_data())
+        codes = {error.code for error in form.non_field_errors().as_data()}
+        logger.info("Login failed for %r from %s", email, ip)
+        show_resend = "unverified" in codes
+
+        # Only a wrong password counts. An unverified account with the right
+        # password is not a guess, and an empty form is not an attempt.
+        if "invalid_login" in codes and throttle.record_failure(email, ip):
+            logger.warning("Login lockout started: %r from %s", email, ip)
+            record_audit(
+                AuditAction.LOGIN_LOCKED,
+                request=request,
+                email_hash=throttle.email_fingerprint(email),
+                ip=ip or "",
+            )
 
     return render(request, "accounts/login.html", {"form": form, "show_resend": show_resend})
 

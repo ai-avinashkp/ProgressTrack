@@ -15,7 +15,9 @@ from django.views.decorators.http import require_http_methods
 from apps.core import policy
 from apps.core.confirm import confirmation_page, is_confirmed
 from apps.core.mixins import policy_required
+from apps.core.models import AuditAction, record_audit
 
+from . import throttle
 from .forms import HandOverForm, UserCreateForm, UserEditForm
 from .models import Profile, Role, User
 from .services import (
@@ -147,6 +149,7 @@ def user_edit(request, target):
             "target": target,
             "duties": responsibilities(target),
             "can_deactivate": policy.can_deactivate_user(request.user, target),
+            "sign_in_locked": throttle.is_email_locked(target.email),
         },
     )
 
@@ -304,6 +307,21 @@ def user_reactivate(request, target):
     reactivate_user(target, actor=request.user, request=request)
     messages.success(request, f"Reactivated {target.full_name}.")
     return redirect("accounts:user_list")
+
+
+@login_required
+@policy_required(policy.can_edit_user, model=User)
+@require_http_methods(["POST"])
+def user_unlock(request, target):
+    """Clear a sign-in lockout early, for someone who has called for help.
+
+    Clears the per-email counter only. Their IP counter is shared with whoever
+    else is on that network, and lifting it could also lift a lock on an attacker.
+    """
+    throttle.unlock(email=target.email)
+    record_audit(AuditAction.LOGIN_UNLOCKED, actor=request.user, target=target, request=request)
+    messages.success(request, f"{target.full_name} can try signing in again.")
+    return redirect("accounts:user_edit", pk=target.pk)
 
 
 @login_required

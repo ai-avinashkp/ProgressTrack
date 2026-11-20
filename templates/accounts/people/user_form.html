@@ -38,6 +38,12 @@
       {% if duties.reports or duties.projects %}
         <a class="btn ghost" href="{% url 'accounts:user_handover' target.pk %}">Hand over responsibilities</a>
       {% endif %}
+      {% if sign_in_locked %}
+        <form method="post" action="{% url 'accounts:user_unlock' target.pk %}">
+          {% csrf_token %}
+          <button class="btn ghost" type="submit">Clear sign-in lock</button>
+        </form>
+      {% endif %}
       {% if can_deactivate and not target.is_deactivated %}
         <a class="btn danger" href="{% url 'accounts:user_deactivate' target.pk %}">Deactivate</a>
       {% endif %}
