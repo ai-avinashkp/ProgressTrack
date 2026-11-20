@@ -144,11 +144,21 @@ class TestTheme:
 
         assert 'id="theme-toggle" class="theme-toggle" hidden' in body
 
-    def test_both_themes_define_three_tones(self):
+    def test_both_themes_define_three_tones_and_a_light_edge(self):
         with open(finders.find("css/app.css"), encoding="utf-8") as fh:
             css = fh.read()
+        light = css.split(':root[data-theme="dark"]')[0]
         dark = css.split(':root[data-theme="dark"]')[1].split("}")[0]
+        os_dark = css.split("prefers-color-scheme: dark")[1].split("}")[0]
 
-        for token in ("--bg:", "--surface:", "--raised:"):
-            assert token in css.split(':root[data-theme="dark"]')[0]
+        for token in ("--bg:", "--surface:", "--raised:", "--edge:"):
+            assert token in light
             assert token in dark
+            assert token in os_dark, f"{token} missing from the OS-preference dark block"
+
+    def test_components_carry_the_edge(self):
+        with open(finders.find("css/app.css"), encoding="utf-8") as fh:
+            css = fh.read()
+        surfaces = css.split(".card, .alert, table {")[1].split("}")[0]
+
+        assert "border: 1px solid var(--edge)" in surfaces

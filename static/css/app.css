@@ -30,6 +30,10 @@
   --warn-bg: #fbe9e7;
   --shade: rgba(150, 164, 188, 0.55);
   --glow: rgba(255, 255, 255, 0.9);
+  /* A light rim on every component: the crisp edge that keeps soft shadows
+     from blurring a card into the page. */
+  --edge: rgba(255, 255, 255, 0.85);
+  --edge-strong: rgba(255, 255, 255, 1);
   --radius: 14px;
 }
 
@@ -49,6 +53,8 @@
   --warn-bg: #43302f;
   --shade: rgba(0, 0, 0, 0.38);
   --glow: rgba(255, 255, 255, 0.045);
+  --edge: rgba(255, 255, 255, 0.09);
+  --edge-strong: rgba(255, 255, 255, 0.16);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -67,6 +73,8 @@
     --warn-bg: #43302f;
     --shade: rgba(0, 0, 0, 0.38);
     --glow: rgba(255, 255, 255, 0.045);
+    --edge: rgba(255, 255, 255, 0.09);
+    --edge-strong: rgba(255, 255, 255, 0.16);
   }
 }
 
@@ -78,6 +86,7 @@ a { color: var(--accent); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
 
 header { background: var(--bg); padding: .8rem 1.5rem; display: flex; gap: 1rem; align-items: center;
+         border-bottom: 1px solid var(--edge);
          box-shadow: 0 6px 14px -8px var(--shade); position: sticky; top: 0; z-index: 10; }
 header .brand { color: var(--fg); text-decoration: none; font-weight: 700; }
 header nav { margin-left: auto; display: flex; gap: .9rem; align-items: center; font-size: .9rem; }
@@ -98,7 +107,8 @@ code { background: var(--raised); padding: .12rem .4rem; border-radius: 6px; fon
 .crumbs { font-size: .88rem; color: var(--muted); margin: .15rem 0 1rem; display: flex;
           flex-wrap: wrap; gap: .35rem; align-items: center; }
 .crumbs a { color: var(--muted); text-decoration: none; padding: .1rem .45rem; border-radius: 8px;
-            background: var(--surface); box-shadow: 2px 2px 5px var(--shade), -2px -2px 5px var(--glow); }
+            background: var(--surface); border: 1px solid var(--edge);
+            box-shadow: 2px 2px 5px var(--shade), -2px -2px 5px var(--glow); }
 .crumbs a:hover { color: var(--accent); }
 .crumbs .sep { opacity: .6; }
 .crumbs [aria-current] { color: var(--fg); font-weight: 600; }
@@ -106,6 +116,7 @@ code { background: var(--raised); padding: .12rem .4rem; border-radius: 6px; fon
 /* ---- Surfaces ---------------------------------------------------------- */
 .card, .alert, table {
   background: var(--surface); border-radius: var(--radius);
+  border: 1px solid var(--edge);
   box-shadow: 6px 6px 14px var(--shade), -6px -6px 14px var(--glow);
 }
 .card { padding: 1rem 1.2rem; }
@@ -127,11 +138,13 @@ table.list tbody tr:hover td { background: var(--raised); }
 
 .pill { display: inline-block; font-size: .74rem; font-weight: 650; letter-spacing: .03em;
         padding: .16rem .55rem; border-radius: 99px; background: var(--raised); color: var(--muted);
+        border: 1px solid var(--edge);
         box-shadow: inset 1px 1px 2px var(--shade), inset -1px -1px 2px var(--glow); }
 .pill.ok { color: var(--ok); }
 .pill.warn { color: var(--err); background: var(--warn-bg); }
 
 .meter { height: 8px; border-radius: 99px; background: var(--bg); overflow: hidden;
+         border: 1px solid var(--edge);
          box-shadow: inset 2px 2px 4px var(--shade), inset -2px -2px 4px var(--glow); }
 .meter > span { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
 
@@ -140,7 +153,7 @@ label { display: block; font-weight: 600; font-size: .9rem; margin-bottom: .35re
 .field { margin-bottom: 1.15rem; }
 input[type=text], input[type=email], input[type=password], input[type=date],
 input[type=number], input[type=url], select, textarea {
-  width: 100%; padding: .62rem .75rem; border: 1px solid transparent; border-radius: 10px;
+  width: 100%; padding: .62rem .75rem; border: 1px solid var(--edge); border-radius: 10px;
   background: var(--bg); color: var(--fg); font: inherit;
   box-shadow: inset 3px 3px 6px var(--shade), inset -3px -3px 6px var(--glow);
 }
@@ -154,7 +167,8 @@ input[type=checkbox] { width: auto; accent-color: var(--accent); }
 
 /* ---- Buttons ----------------------------------------------------------- */
 button, .btn {
-  display: inline-block; padding: .55rem 1rem; border: 0; border-radius: 10px; cursor: pointer;
+  display: inline-block; padding: .55rem 1rem; border: 1px solid var(--edge); border-radius: 10px;
+  cursor: pointer;
   background: var(--accent); color: var(--accent-fg); font: inherit; font-size: .92rem;
   font-weight: 600; text-decoration: none;
   box-shadow: 4px 4px 9px var(--shade), -4px -4px 9px var(--glow);
@@ -164,6 +178,7 @@ button:active, .btn:active { box-shadow: inset 3px 3px 6px var(--shade), inset -
                              transform: translateY(1px); }
 .btn.ghost, button.ghost { background: var(--surface); color: var(--accent); }
 .btn.danger, button.danger { background: var(--surface); color: var(--err); }
+.btn:hover, button:hover, .crumbs a:hover { border-color: var(--edge-strong); }
 .linkbtn { background: none; border: 0; box-shadow: none; color: var(--accent); padding: 0;
            font: inherit; cursor: pointer; text-decoration: underline; }
 .theme-toggle { background: var(--surface); color: var(--fg); padding: .35rem .75rem; font-size: .85rem; }
