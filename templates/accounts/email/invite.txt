@@ -1,6 +1,6 @@
 Hi {{ user.full_name }},
 
-{{ invited_by.full_name }} created an Employee Project Progress account for you.
+{{ invited_by.full_name }} created a ProgressTrack account for you.
 Choose a password to finish setting it up:
 
     {{ invite_url }}
@@ -13,4 +13,4 @@ Your account starts empty: projects and tasks appear once a manager assigns
 them to you.
 
 --
-Employee Project Progress
+ProgressTrack

@@ -1,5 +1,5 @@
-EMPLOYEE PROJECT PROGRESS - LOCAL DEMO ACCOUNTS
-===============================================
+PROGRESSTRACK - LOCAL DEMO ACCOUNTS
+===================================
 
 Local development only. Every account below shares one password and is created
 by `manage.py seed_demo`, which refuses to run when DEBUG=False.

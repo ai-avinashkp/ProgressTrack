@@ -1,4 +1,4 @@
-# Architecture — Employee Project Progress
+# Architecture — ProgressTrack
 
 > Status: design document (pre-implementation). Revise as the code lands; do not let this drift.
 > Last updated: 2026-07-31
@@ -113,7 +113,7 @@ Real constraints, not hypotheticals:
 ## 4. Django project layout
 
 ```
-App-EmployeeProjectProgress/
+ProgressTrack/
 ├── .claude/                     # ALL Claude Code state lives here (§13)
 ├── references/                  # architecture.md, todo.md, ADRs
 ├── config/                      # the Django "project" package

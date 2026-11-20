@@ -13,7 +13,7 @@ projects lead to their tasks, with breadcrumbs back up (partials/_breadcrumbs).
   <meta name="viewport" content="width=device-width, initial-scale=1">
   {# No injected <style> (CSP), and no hx-on script attributes (no eval). #}
   <meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false, "allowScriptTags": false}'>
-  <title>{% block title %}Employee Project Progress{% endblock %}</title>
+  <title>{% block title %}ProgressTrack{% endblock %}</title>
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
   {# Not deferred: applies the saved theme before first paint, avoiding a flash. #}
   <script src="{% static 'js/theme.js' %}"></script>
@@ -26,7 +26,7 @@ projects lead to their tasks, with breadcrumbs back up (partials/_breadcrumbs).
 <body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
   <a class="skip-link" href="#main">Skip to content</a>
   <header>
-    <a class="brand" href="{% url 'dashboard:home' %}">Employee Project Progress</a>
+    <a class="brand" href="{% url 'dashboard:home' %}">ProgressTrack</a>
     <nav aria-label="Account">
       {# Hidden until theme.js runs: without JS the OS preference still applies. #}
       <button type="button" id="theme-toggle" class="theme-toggle" hidden>Theme</button>

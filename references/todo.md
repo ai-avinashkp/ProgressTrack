@@ -1,4 +1,4 @@
-# TODO — Employee Project Progress
+# TODO — ProgressTrack
 
 Build order. Each phase leaves the app runnable. Do not start a phase before its predecessor's
 "Done when" holds. Companion doc: [architecture.md](architecture.md).

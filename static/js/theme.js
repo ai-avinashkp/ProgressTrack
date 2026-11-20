@@ -12,11 +12,20 @@
 (function () {
   "use strict";
 
-  var KEY = "epp-theme";
+  var KEY = "progresstrack-theme";
+  var OLD_KEY = "epp-theme"; // before the rename; read once, then moved
   var root = document.documentElement;
 
   function saved() {
-    try { return localStorage.getItem(KEY); } catch (e) { return null; }
+    try {
+      var value = localStorage.getItem(KEY);
+      if (value === null && localStorage.getItem(OLD_KEY) !== null) {
+        value = localStorage.getItem(OLD_KEY);
+        localStorage.setItem(KEY, value);
+        localStorage.removeItem(OLD_KEY);
+      }
+      return value;
+    } catch (e) { return null; }
   }
 
   function save(theme) {

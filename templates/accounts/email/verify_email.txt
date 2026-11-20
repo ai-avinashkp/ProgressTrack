@@ -1,6 +1,6 @@
 Hi {{ user.full_name }},
 
-Confirm your email address to activate your Employee Project Progress account:
+Confirm your email address to activate your ProgressTrack account:
 
     {{ verify_url }}
 
@@ -17,4 +17,4 @@ If you didn't create this account, ignore this email. The address will not be
 activated without someone clicking the link above.
 
 --
-Employee Project Progress
+ProgressTrack

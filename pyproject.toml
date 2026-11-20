@@ -1,5 +1,5 @@
 [project]
-name = "app-employeeprojectprogress"
+name = "progresstrack"
 version = "0.1.0"
 description = "Track remote-employee progress on projects: role-based access, manager-driven assignment, Markdown task updates with screenshot evidence."
 readme = "README.md"

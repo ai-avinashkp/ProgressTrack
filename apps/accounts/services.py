@@ -94,7 +94,7 @@ def send_invite_email(user, invited_by, request=None):
     url = _absolute(request, reverse("accounts:password_reset_confirm", args=[raw]))
 
     _send(
-        subject="You've been invited to Employee Project Progress",
+        subject="You've been invited to ProgressTrack",
         template="accounts/email/invite.txt",
         context={
             "user": user,
