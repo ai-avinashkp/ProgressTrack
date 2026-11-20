@@ -8,9 +8,9 @@
   <h1>{{ subtask.title }}</h1>
 
   {% if subtask.guidance_md %}
-    <div class="card mb-2 pre">
+    <div class="card mb-2">
       <div class="stat-label mb-1">What to do</div>
-      {{ subtask.guidance_md }}
+      <div class="prose">{{ subtask.guidance_html|safe }}</div>
     </div>
   {% endif %}
 

@@ -93,13 +93,9 @@
   </section>
 
   {% if project.description_md %}
-    {% comment %}
-      Plain text until Phase 6 lands markdown-it-py + nh3. Rendering raw
-      description_md as HTML here would be exactly the XSS hole the pipeline exists
-      to close, so it stays escaped.
-    {% endcomment %}
+    {# *_html only ever comes from apps/core/markdown.py (sanitized) — hard rule 6. #}
     <h2>About</h2>
-    <div class="card mb-3 pre">{{ project.description_md }}</div>
+    <div class="card mb-3 prose">{{ project.description_html|safe }}</div>
   {% endif %}
 
   <h2>Team ({{ assignments|length }})</h2>

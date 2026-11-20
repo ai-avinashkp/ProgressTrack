@@ -33,6 +33,41 @@ class TimeStampedModel(models.Model):
         abstract = True
 
 
+class MarkdownFieldsMixin(models.Model):
+    """Keep each `<name>_html` column in step with its `<name>_md` source.
+
+    Rendered on save, through apps/core/markdown.py, so no code path — view,
+    admin, seed, shell — can store Markdown without its sanitized HTML, and no
+    template ever needs to render Markdown itself. Saves that pass
+    `update_fields` re-render only the sources they touch.
+
+        class Task(MarkdownFieldsMixin, ...):
+            MARKDOWN_FIELDS = [("description_md", "description_html")]
+    """
+
+    MARKDOWN_FIELDS = ()
+
+    class Meta:
+        abstract = True
+
+    def save(self, *args, **kwargs):
+        update_fields = kwargs.get("update_fields")
+        touched = self.render_markdown_fields(only=update_fields)
+        if update_fields is not None and touched:
+            kwargs["update_fields"] = {*update_fields, *touched}
+        super().save(*args, **kwargs)
+
+    def render_markdown_fields(self, only=None):
+        from .markdown import render_markdown
+
+        touched = []
+        for source, target in self.MARKDOWN_FIELDS:
+            if only is None or source in only:
+                setattr(self, target, render_markdown(getattr(self, source)))
+                touched.append(target)
+        return touched
+
+
 class SoftDeleteQuerySet(models.QuerySet):
     def delete(self):
         """Soft-delete the whole queryset.

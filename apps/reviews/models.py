@@ -5,7 +5,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils.timezone import now
 
-from apps.core.models import TimeStampedModel, UUIDModel
+from apps.core.models import MarkdownFieldsMixin, TimeStampedModel, UUIDModel
 from apps.tasks.models import TaskUpdate
 
 
@@ -14,7 +14,7 @@ class ReviewDecision(models.TextChoices):
     CHANGES_REQUESTED = "CHANGES_REQUESTED", "Changes requested"
 
 
-class UpdateReview(UUIDModel, TimeStampedModel):
+class UpdateReview(MarkdownFieldsMixin, UUIDModel, TimeStampedModel):
     """One decision per update.
 
     OneToOne rather than ForeignKey: an update is reviewed once. Disagreement
@@ -27,6 +27,8 @@ class UpdateReview(UUIDModel, TimeStampedModel):
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="reviews_given"
     )
     decision = models.CharField(max_length=20, choices=ReviewDecision.choices)
+    MARKDOWN_FIELDS = [("comment_md", "comment_html")]
+
     comment_md = models.TextField(blank=True)
     comment_html = models.TextField(blank=True, editable=False)
     reviewed_at = models.DateTimeField(default=now)

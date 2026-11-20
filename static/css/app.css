@@ -246,6 +246,22 @@ main:focus { outline: none; }
 .modal-head { align-items: center; margin-bottom: .75rem; }
 .modal-head button { padding: .2rem .6rem; font-size: 1.2rem; }
 
+/* ---- Rendered Markdown (apps/core/markdown.py output) ------------------ */
+.prose > :first-child { margin-top: 0; }
+.prose > :last-child { margin-bottom: 0; }
+.prose p, .prose ul, .prose ol, .prose pre, .prose blockquote, .prose table { margin: 0 0 .75rem; }
+.prose h1, .prose h2, .prose h3 { font-size: 1.05rem; margin: 1rem 0 .4rem; }
+.prose h4, .prose h5, .prose h6 { font-size: .95rem; margin: .9rem 0 .35rem; }
+.prose ul, .prose ol { padding-left: 1.3rem; }
+.prose pre { background: var(--raised); padding: .7rem .85rem; border-radius: 10px; overflow-x: auto;
+             border: 1px solid var(--edge); }
+.prose pre code { background: none; padding: 0; }
+.prose blockquote { border-left: 3px solid var(--line); padding-left: .8rem; color: var(--muted); }
+.prose img { max-width: 100%; border-radius: 8px; }
+.prose table { box-shadow: none; }
+.prose ul.contains-task-list { list-style: none; padding-left: .2rem; }
+.prose .task-list-item-checkbox { margin-right: .4rem; }
+
 /* ---- Dashboard -------------------------------------------------------- */
 a.stat-link { color: var(--fg); text-decoration: none; display: block; }
 a.stat-link:hover { border-color: var(--edge-strong); }

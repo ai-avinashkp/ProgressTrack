@@ -14,7 +14,13 @@ from django.db.models import Q
 from django.utils.timezone import now
 
 from apps.accounts.models import Role
-from apps.core.models import SoftDeleteModel, SoftDeleteQuerySet, TimeStampedModel, UUIDModel
+from apps.core.models import (
+    MarkdownFieldsMixin,
+    SoftDeleteModel,
+    SoftDeleteQuerySet,
+    TimeStampedModel,
+    UUIDModel,
+)
 
 from .repos import (
     RepoProvider,
@@ -86,7 +92,9 @@ class ProjectManager(models.Manager.from_queryset(ProjectQuerySet)):
         return super().get_queryset().filter(deleted_at__isnull=True)
 
 
-class Project(UUIDModel, TimeStampedModel, SoftDeleteModel):
+class Project(MarkdownFieldsMixin, UUIDModel, TimeStampedModel, SoftDeleteModel):
+    MARKDOWN_FIELDS = [("description_md", "description_html")]
+
     code = models.CharField(max_length=32, unique=True, help_text="e.g. EPP-2026-014")
     name = models.CharField(max_length=200)
     description_md = models.TextField(blank=True)

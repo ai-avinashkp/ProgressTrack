@@ -140,14 +140,14 @@
                 {% if subtask.guidance_md %}
                   <div class="muted quote">
                     <strong class="stat-label">What to do</strong><br>
-                    {{ subtask.guidance_md }}
+                    <div class="prose">{{ subtask.guidance_html|safe }}</div>
                   </div>
                 {% endif %}
 
                 {% if subtask.completion_md %}
                   <div class="quote quote-accent">
                     <strong class="stat-label">What was done</strong><br>
-                    {{ subtask.completion_md }}
+                    <div class="prose">{{ subtask.completion_html|safe }}</div>
                     {% if subtask.completed_by %}
                       <div class="muted mt-1 small">
                         {{ subtask.completed_by.full_name }} &middot; {{ subtask.completed_at|date:"d M Y, H:i" }}
@@ -193,8 +193,8 @@
   {% endif %}
 
   {% if task.description_md %}
-    {% comment %} Escaped until the Phase 6 markdown-it-py -> nh3 pipeline exists. {% endcomment %}
-    <div class="card mb-3 pre">{{ task.description_md }}</div>
+    {# *_html only ever comes from apps/core/markdown.py (sanitized) — hard rule 6. #}
+    <div class="card mb-3 prose">{{ task.description_html|safe }}</div>
   {% endif %}
 
   <h2>Assigned to</h2>
