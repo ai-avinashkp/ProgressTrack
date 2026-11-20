@@ -162,3 +162,66 @@ class TestTheme:
         surfaces = css.split(".card, .alert, table {")[1].split("}")[0]
 
         assert "border: 1px solid var(--edge)" in surfaces
+
+
+class TestShell:
+    """Phase 5 step 1: vendored JS, CSRF for HTMX, CSP-safe configuration."""
+
+    def test_vendored_scripts_are_local_and_pinned(self, client, employee):
+        client.force_login(employee)
+
+        body = client.get(reverse("dashboard:home")).content.decode()
+
+        assert "vendor/htmx-2.0.4.min.js" in body
+        assert "vendor/alpine-csp-3.14.8.min.js" in body
+        assert "cdn." not in body and "unpkg" not in body
+        for path in (
+            "vendor/htmx-2.0.4.min.js",
+            "vendor/alpine-csp-3.14.8.min.js",
+            "js/components.js",
+        ):
+            assert finders.find(path), path
+
+    def test_components_register_before_alpine_starts(self, client, employee):
+        client.force_login(employee)
+
+        body = client.get(reverse("dashboard:home")).content.decode()
+
+        assert body.index("js/components.js") < body.index("alpine-csp-3.14.8")
+
+    def test_htmx_requests_carry_the_csrf_token(self, client, employee):
+        client.force_login(employee)
+
+        body = client.get(reverse("dashboard:home")).content.decode()
+
+        assert 'hx-headers=\'{"X-CSRFToken": "' in body
+
+    def test_htmx_is_configured_for_a_strict_csp(self, client, employee):
+        client.force_login(employee)
+
+        body = client.get(reverse("dashboard:home")).content.decode()
+
+        assert '"includeIndicatorStyles": false' in body
+        assert '"allowEval": false' in body
+        assert "<script>" not in body  # every script is a src= file
+
+    def test_flash_messages_are_dismissible_toasts(self, client, manager):
+        project = ProjectFactory(owner=manager)
+        client.force_login(manager)
+
+        response = client.post(
+            reverse("projects:milestone_create", args=[project.pk]),
+            {"name": "Beta", "order": 1},
+            follow=True,
+        )
+        body = response.content.decode()
+
+        assert 'x-data="toast"' in body
+        assert "Added milestone Beta" in body
+
+    def test_skip_link_targets_main(self, client, employee):
+        client.force_login(employee)
+
+        body = client.get(reverse("dashboard:home")).content.decode()
+
+        assert 'href="#main"' in body and 'id="main"' in body

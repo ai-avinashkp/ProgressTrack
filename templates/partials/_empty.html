@@ -1,0 +1,9 @@
+{% comment %}
+An empty state that explains itself — a blank area reads as a broken app.
+
+    {% include "partials/_empty.html" with title="No tasks yet." body="..." %}
+{% endcomment %}
+<div class="empty card">
+  <p class="empty-title">{{ title }}</p>
+  {% if body %}<p class="muted m-0">{{ body }}</p>{% endif %}
+</div>

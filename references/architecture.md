@@ -39,7 +39,7 @@ Authentication is **email + password** (no usernames). For the prototype, email 
 | Async work | **Celery 5** + **celery-beat** | Thumbnails, email, digests, overdue sweeps |
 | Email (prototype) | `django.core.mail.backends.console.EmailBackend` | "Terminal-based backend" — prints the full message to stdout |
 | Templating | Django templates + **HTMX** + **Alpine.js** | Server-rendered; partial updates without an SPA |
-| CSS | **Tailwind CSS standalone CLI** | See §2.2 — no Node runtime |
+| CSS | **Hand-written `static/css/app.css`** (design tokens + components) | See §2.2 — no build step at all. Tailwind was planned and dropped 2026-11-20 |
 | Markdown editing | **EasyMDE** (vendored JS/CSS) | Client-side editor with preview; plain `<textarea>` fallback |
 | Markdown rendering | **markdown-it-py** + **nh3** sanitizer, server-side | Never trust client-rendered HTML |
 | Images | **Pillow** | Thumbnails, EXIF strip, dimension validation |
@@ -61,14 +61,14 @@ Consequence for later: moving to Django 6.x is a normal upgrade, but do it delib
 
 Requirement: a modern UI library with **no Node.js runtime**. The stack:
 
-- **Tailwind CSS via the standalone CLI** — a single self-contained binary (Go-compiled, embeds its own JS runtime). Download it to `bin/`, run `tailwindcss -i static/src/app.css -o static/dist/app.css --watch`. No `node`, no `npm`, no `package.json`, no `node_modules`. Committed output CSS means production needs nothing but Django.
+- **A hand-written stylesheet**, `static/css/app.css` — *decided 2026-11-20, replacing the planned Tailwind standalone CLI.* The theme already existed as CSS custom properties (three tones, light + soft dark, neumorphic shadows, a light edge), and the app needs a few dozen components, not a utility framework. No build step means nothing to run beside the server and nothing to forget before a commit. A small fixed set of utility classes (`.mb-2`, `.row`, …) replaces `style=""` attributes so the CSP can stay `style-src 'self'`.
 - **HTMX** (~14 kB) — `hx-get` / `hx-post` / `hx-swap` attributes on ordinary Django templates. Views return HTML partials. This is what removes the need for a JS framework at all: task-list filtering, inline status changes, screenshot upload progress, and the update-review flow are all HTMX partial swaps.
 - **Alpine.js** (~15 kB) — the small amount of purely-local state that HTMX shouldn't own: modals, dropdowns, image lightbox, drag-and-drop upload zone.
 - **EasyMDE** — Markdown editor with a live preview pane and toolbar.
 
 All three JS/CSS libraries are **vendored into `static/vendor/`**, not loaded from a CDN. Reasons: works offline, no third-party availability dependency, and it keeps the CSP tight (§10). Pin the versions in `references/vendor-versions.md` when you download them.
 
-**Explicitly rejected:** `django-tailwind` (requires Node), DaisyUI / Flowbite / shadcn (npm-install plugins), any Vite/Webpack/esbuild pipeline. Bootstrap 5 via CDN was considered and rejected as less "modern" for this use, but it is the drop-in fallback if the Tailwind binary is a problem on a target machine.
+**Explicitly rejected:** `django-tailwind` (requires Node), DaisyUI / Flowbite / shadcn (npm-install plugins), any Vite/Webpack/esbuild pipeline, and — since 2026-11-20 — the Tailwind standalone CLI itself (a build step the design no longer needs). Bootstrap 5 via CDN was considered and rejected as less "modern" for this use.
 
 ---
 
@@ -116,7 +116,6 @@ Real constraints, not hypotheticals:
 App-EmployeeProjectProgress/
 ├── .claude/                     # ALL Claude Code state lives here (§13)
 ├── references/                  # architecture.md, todo.md, ADRs
-├── bin/                         # tailwindcss standalone binary (gitignored)
 ├── config/                      # the Django "project" package
 │   ├── settings/
 │   │   ├── base.py
@@ -140,9 +139,9 @@ App-EmployeeProjectProgress/
 │   ├── partials/                # HTMX fragments (leading underscore convention)
 │   └── <app>/...
 ├── static/
-│   ├── src/app.css              # Tailwind input
-│   ├── dist/app.css             # Tailwind output (committed)
-│   └── vendor/                  # htmx, alpine, easymde
+│   ├── css/app.css              # hand-written: tokens, components, utilities
+│   ├── js/                      # theme.js, components.js (Alpine.data)
+│   └── vendor/                  # htmx, alpine (CSP build); easymde in Phase 6
 ├── media/                       # uploads (gitignored)
 ├── tests/
 ├── manage.py

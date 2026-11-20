@@ -345,14 +345,12 @@ Rivera proposes the director as successor for 3 reports and 1 project.
 
 See [architecture.md §2.2](architecture.md#22-modern-ui-no-node--how). Nothing here touches npm.
 
-- [ ] Download the **Tailwind standalone CLI binary** to `bin/` (gitignored); record the version in `references/vendor-versions.md`
-- [ ] `static/src/app.css` with `@tailwind` layers; build to `static/dist/app.css` (committed)
-- [ ] Document the watch command in the README
-- [ ] Vendor **HTMX** into `static/vendor/` — pin the version, no CDN
-- [ ] Vendor **Alpine.js — the CSP build** (the standard build needs `unsafe-eval`)
-- [ ] `base.html`: responsive shell, role-aware nav, dark mode, `hx-headers` CSRF token on `<body>`
-- [ ] `templates/partials/` convention for HTMX fragments
-- [ ] Component partials: buttons, cards, badges, modal, toast, empty state, pagination
+- [x] ~~Tailwind standalone CLI~~ → **hand-written `static/css/app.css`, no build step** (decided 2026-11-20; architecture.md §2.2). `static/src/` and `static/dist/` removed.
+- [x] Vendor **HTMX 2.0.4** into `static/vendor/` — pinned, hashed in `references/vendor-versions.md`, no CDN
+- [x] Vendor **Alpine.js 3.14.8 — the CSP build**; behaviour lives in `static/js/components.js` (`Alpine.data`), templates only name it
+- [x] `base.html`: responsive shell, dark mode toggle, skip link, `hx-headers` CSRF token on `<body>`, `htmx-config` meta (no injected styles, no eval)
+- [x] `templates/partials/` convention for HTMX fragments (leading underscore)
+- [x] Component partials: toast (auto-dismiss, errors stay), modal (Esc / backdrop / focus return), empty state, pagination; buttons, cards, badges as CSS classes
 - [ ] Role-specific dashboards:
   - [ ] Employee — my tasks, my recent updates, review feedback
   - [ ] **Employee empty state** — this is every new employee's literal first screen and must not read as a broken app. "You're all set up. You'll see projects and tasks here once your manager assigns them," plus their verified email so they can confirm the right account. No placeholder cards, no sample data.

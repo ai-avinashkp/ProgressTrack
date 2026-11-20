@@ -143,7 +143,7 @@ USE_TZ = True
 # ---------------------------------------------------------------------------
 # Static & media
 # ---------------------------------------------------------------------------
-# static/dist/app.css is built by the Tailwind standalone binary (no Node).
+# static/css/app.css is hand-written — no build step, no Node.
 # static/vendor/ holds pinned HTMX / Alpine / EasyMDE — no CDN, so CSP stays tight.
 
 STATIC_URL = "static/"

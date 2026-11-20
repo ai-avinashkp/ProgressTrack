@@ -183,6 +183,63 @@ button:active, .btn:active { box-shadow: inset 3px 3px 6px var(--shade), inset -
            font: inherit; cursor: pointer; text-decoration: underline; }
 .theme-toggle { background: var(--surface); color: var(--fg); padding: .35rem .75rem; font-size: .85rem; }
 
+/* ---- Utilities ---------------------------------------------------------
+   Small, fixed set — the replacement for style="" attributes, which a strict
+   CSP (style-src 'self') refuses. Add here rather than inlining. */
+.m-0 { margin: 0; }
+.mt-0 { margin-top: 0; } .mt-1 { margin-top: .5rem; } .mt-2 { margin-top: 1rem; } .mt-3 { margin-top: 2rem; }
+.mb-0 { margin-bottom: 0; } .mb-1 { margin-bottom: .5rem; } .mb-2 { margin-bottom: 1rem; } .mb-3 { margin-bottom: 2rem; }
+.small { font-size: .85rem; }
+.right { text-align: right; }
+.nowrap { white-space: nowrap; }
+.pre { white-space: pre-wrap; }
+.row { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+.center { align-items: center; }
+.w-progress { width: 20%; }
+.inline { display: inline; }
+.click { cursor: pointer; }
+[x-cloak] { display: none !important; }
+
+/* ---- Accessibility ---------------------------------------------------- */
+.skip-link { position: absolute; left: -999px; top: .5rem; z-index: 100; padding: .5rem .9rem;
+             background: var(--accent); color: var(--accent-fg); border-radius: 8px; }
+.skip-link:focus { left: .5rem; }
+main:focus { outline: none; }
+
+/* ---- Toasts ----------------------------------------------------------- */
+.toasts { display: grid; gap: .6rem; }
+.toast { display: flex; justify-content: space-between; align-items: start; gap: 1rem; margin: 0; }
+.toast-close { text-decoration: none; font-size: 1.2rem; line-height: 1; color: var(--muted); }
+@media (min-width: 720px) {
+  .toasts { position: fixed; right: 1.25rem; bottom: 1.25rem; z-index: 50; width: min(26rem, 90vw); }
+}
+
+/* ---- Modal ------------------------------------------------------------ */
+.modal { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 1rem; }
+.modal-backdrop { position: absolute; inset: 0; background: rgba(15, 18, 24, .45); }
+.modal-panel { position: relative; width: min(34rem, 100%); max-height: 90vh; overflow: auto; }
+.modal-head { align-items: center; margin-bottom: .75rem; }
+.modal-head button { padding: .2rem .6rem; font-size: 1.2rem; }
+
+/* ---- Empty states, pagination, loading -------------------------------- */
+.empty { text-align: left; }
+.empty-title { font-weight: 650; margin: 0 0 .35rem; }
+.pager { display: flex; gap: 1rem; align-items: center; justify-content: center; margin-top: 1.25rem; }
+.htmx-indicator { opacity: 0; transition: opacity .2s ease; }
+.htmx-request .htmx-indicator, .htmx-request.htmx-indicator { opacity: 1; }
+.htmx-request.dim, .htmx-request .dim { opacity: .55; transition: opacity .15s ease; }
+
+/* ---- Small screens ---------------------------------------------------- */
+.table-scroll { overflow-x: auto; border-radius: var(--radius); }
+@media (max-width: 720px) {
+  header { flex-wrap: wrap; padding: .7rem 1rem; }
+  header nav { margin-left: 0; width: 100%; justify-content: space-between; flex-wrap: wrap; }
+  header .who { display: none; }
+  main { padding: 1.25rem .9rem 3rem; }
+  th, td { padding: .55rem .6rem; }
+  .w-progress { width: auto; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }

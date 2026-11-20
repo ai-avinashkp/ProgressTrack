@@ -1,0 +1,21 @@
+{% comment %}
+A dialog shell (component: "modal" in static/js/components.js).
+
+    {% include "partials/_modal.html" with modal_id="status-modal" modal_title="Change status" %}
+
+Fill it with HTMX — hx-get="..." hx-target="#status-modal-body" on a button —
+and it opens itself once the content lands. Without JS the button's href is a
+normal link to the full page, so nothing depends on this.
+{% endcomment %}
+<div id="{{ modal_id }}" class="modal" data-modal-root x-data="modal" x-show="open" x-cloak
+     @open-modal.window="show" @keydown.escape.window="close" @click="closeOnBackdrop"
+     role="dialog" aria-modal="true" aria-labelledby="{{ modal_id }}-title">
+  <div class="modal-backdrop"></div>
+  <div class="modal-panel card" x-ref="panel" tabindex="-1">
+    <div class="spread modal-head">
+      <h2 id="{{ modal_id }}-title" class="m-0">{{ modal_title }}</h2>
+      <button type="button" class="ghost" @click="close" aria-label="Close">&times;</button>
+    </div>
+    <div id="{{ modal_id }}-body"></div>
+  </div>
+</div>

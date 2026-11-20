@@ -1,7 +1,8 @@
 {% comment %}
-Interim shell until Phase 5's Tailwind build. Styles live in static/css/app.css
-and the theme toggle in static/js/theme.js — no inline <style> or <script>, so
-the CSP planned in Phase 10 stays satisfiable. No CDN links either.
+The page shell. Styles: static/css/app.css (hand-written — no Tailwind, no build
+step; decided 2026-11-20). Scripts: our own static/js/*.js plus HTMX and the
+Alpine CSP build from static/vendor/. No inline <style>/<script> and no CDN, so
+the Phase 10 CSP can be `'self'` with no exceptions.
 
 Navigation is deliberately short: the home page *is* the project list, and
 projects lead to their tasks, with breadcrumbs back up (partials/_breadcrumbs).
@@ -10,12 +11,20 @@ projects lead to their tasks, with breadcrumbs back up (partials/_breadcrumbs).
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  {# No injected <style> (CSP), and no hx-on script attributes (no eval). #}
+  <meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false, "allowScriptTags": false}'>
   <title>{% block title %}Employee Project Progress{% endblock %}</title>
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
   {# Not deferred: applies the saved theme before first paint, avoiding a flash. #}
   <script src="{% static 'js/theme.js' %}"></script>
+  <script src="{% static 'vendor/htmx-2.0.4.min.js' %}" defer></script>
+  {# components.js must register before Alpine starts, so it comes first. #}
+  <script src="{% static 'js/components.js' %}" defer></script>
+  <script src="{% static 'vendor/alpine-csp-3.14.8.min.js' %}" defer></script>
 </head>
-<body>
+{# Every HTMX request carries the CSRF token; Django rejects unsafe methods without it. #}
+<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+  <a class="skip-link" href="#main">Skip to content</a>
   <header>
     <a class="brand" href="{% url 'dashboard:home' %}">Employee Project Progress</a>
     <nav aria-label="Account">
@@ -24,7 +33,7 @@ projects lead to their tasks, with breadcrumbs back up (partials/_breadcrumbs).
       {% if user.is_authenticated %}
         {% can "view_users" user as show_people %}
         {% if show_people %}<a href="{% url 'accounts:user_list' %}">People</a>{% endif %}
-        <span class="muted">{{ user.full_name }} &middot; {{ user.get_role_display }}</span>
+        <span class="muted who">{{ user.full_name }} &middot; {{ user.get_role_display }}</span>
         <form method="post" action="{% url 'accounts:logout' %}">
           {% csrf_token %}
           <button type="submit" class="linkbtn">Sign out</button>
@@ -36,10 +45,15 @@ projects lead to their tasks, with breadcrumbs back up (partials/_breadcrumbs).
     </nav>
   </header>
 
-  <main class="{% block main_class %}{% endblock %}">
-    {% for message in messages %}
-      <div class="alert {{ message.tags }}">{{ message }}</div>
-    {% endfor %}
+  <main id="main" tabindex="-1" class="{% block main_class %}{% endblock %}">
+    <div class="toasts" aria-live="polite">
+      {% for message in messages %}
+        <div class="alert toast {{ message.tags }}" x-data="toast" x-show="open" role="status">
+          <span>{{ message }}</span>
+          <button type="button" class="linkbtn toast-close" @click="dismiss" aria-label="Dismiss">&times;</button>
+        </div>
+      {% endfor %}
+    </div>
     {# Detail pages override this to place the trail just under their title. #}
     {% block crumbs %}{% include "partials/_breadcrumbs.html" %}{% endblock %}
     {% block content %}{% endblock %}

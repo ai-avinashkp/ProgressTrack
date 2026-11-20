@@ -1,0 +1,19 @@
+{% comment %}
+Page links for a Django Page object, keeping the current query string.
+
+    {% include "partials/_pagination.html" with page=page_obj %}
+
+`querystring` (Django 5.1+) rebuilds the URL with only `page` changed, so
+filters survive paging.
+{% endcomment %}
+{% if page.has_other_pages %}
+  <nav class="pager" aria-label="Pages">
+    {% if page.has_previous %}
+      <a class="btn ghost" href="{% querystring page=page.previous_page_number %}" rel="prev">&larr; Previous</a>
+    {% endif %}
+    <span class="muted">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}
+      <a class="btn ghost" href="{% querystring page=page.next_page_number %}" rel="next">Next &rarr;</a>
+    {% endif %}
+  </nav>
+{% endif %}

@@ -21,11 +21,12 @@ no tasks until a manager assigns them. Assignment is the only thing that grants 
 ## Stack
 
 uv · Python 3.13 · Django 5.2 LTS · SQLite (WAL) · Redis 7 · Celery 5 + beat
-Django templates + HTMX + Alpine.js + Tailwind (standalone CLI) · EasyMDE
+Django templates + HTMX + Alpine.js (CSP build) · hand-written CSS · EasyMDE
 `markdown-it-py` + `nh3` · Pillow · pytest-django · ruff
 
-**No Node.** There is no `package.json`, no `node_modules`, and no build server. Tailwind runs from
-a self-contained binary; HTMX, Alpine, and EasyMDE are vendored into `static/vendor/`.
+**No Node, no build step.** There is no `package.json`, no `node_modules`, and nothing to compile.
+CSS is a hand-written `static/css/app.css`; HTMX and Alpine are vendored into `static/vendor/`
+(versions and hashes in [references/vendor-versions.md](references/vendor-versions.md)).
 
 ---
 
@@ -104,7 +105,6 @@ Redis runs as a system service and starts with the OS. The rest go in separate t
 uv run python manage.py runserver                     # web            http://127.0.0.1:8000
 uv run celery -A config worker -l info                # background jobs
 uv run celery -A config beat -l info                  # scheduled jobs
-./bin/tailwindcss -i static/src/app.css -o static/dist/app.css --watch   # CSS, while editing templates
 ```
 
 To work without the worker running, set `CELERY_EAGER=True` in `.env`. Tasks then execute inline in the
@@ -134,7 +134,7 @@ Settings are split. `manage.py` defaults to `config.settings.dev`; `wsgi.py`/`as
 config/            Django project — split settings, Celery app, root URLs
 apps/              core · accounts · projects · tasks · reviews · notifications · dashboard
 templates/         base + per-app templates; partials/ holds HTMX fragments
-static/            src/ (Tailwind input) · dist/ (built CSS) · vendor/ (pinned JS)
+static/            css/app.css (theme + components) · js/ (our scripts) · vendor/ (pinned JS)
 media/             uploaded screenshots (gitignored)
 references/        architecture.md, todo.md, ADRs
 tests/             pytest suite
