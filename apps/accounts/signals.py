@@ -3,10 +3,10 @@
 import logging
 
 from django.contrib.auth.models import Group, Permission
-from django.db.models.signals import post_migrate, post_save
+from django.db.models.signals import post_delete, post_migrate, post_save
 from django.dispatch import receiver
 
-from .models import Profile, Role, User
+from .models import Profile, Role, User, bump_org_chart_version
 from .roles import ROLE_PERMISSIONS, group_name
 
 logger = logging.getLogger(__name__)
@@ -55,6 +55,13 @@ def create_role_groups(sender, **kwargs):
     if sender.name not in PERMISSION_OWNING_APPS:
         return
     sync_role_groups()
+
+
+@receiver(post_save, sender=User)
+@receiver(post_delete, sender=User)
+def invalidate_reporting_chains(sender, **kwargs):
+    """Any user change may have moved someone in the org chart."""
+    bump_org_chart_version()
 
 
 @receiver(post_save, sender=User)

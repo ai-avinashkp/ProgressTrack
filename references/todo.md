@@ -429,7 +429,8 @@ Redis can be wired earlier for caching; the worker lands here.
 - [ ] `process_screenshot`: thumbnail, **EXIF strip** (GPS in a remote worker's screenshot is a real leak), checksum, dimensions, `is_processed`
 - [ ] All tasks take **IDs, not model instances**, and are idempotent
 - [ ] Celery Beat schedule: `sweep_overdue_tasks` (hourly), `daily_digest` (08:00 per-tz), `stale_update_reminder` (daily), `purge_expired_tokens` (daily), `cleanup_orphan_media` (weekly)
-- [ ] `Notification` model + in-app bell (HTMX poll) + unread badge
+- [ ] `Notification` model + in-app bell + unread badge
+- [ ] **Live delivery over SSE** (decided 2026-11-20, lower server load than polling — [architecture.md §5.5.1](architecture.md#551-live-delivery--server-sent-events-decided-2026-11-20)): async `GET /events/` under uvicorn, one Redis pub/sub listener per process, write-then-publish, `Last-Event-ID` catch-up, 25 s heartbeat, 60 s poll fallback. Vendor the HTMX SSE extension. Load-test idle connections before calling it done.
 - [ ] Email fan-out through the console backend
 - [ ] Redis rate-limit counters wired into login / registration / reset / update submission
 - [ ] Tests: eager-mode side effects; run each task twice to prove idempotency
@@ -471,7 +472,7 @@ Redis can be wired earlier for caching; the worker lands here.
 
 - SMTP/SES email (swap one setting — [architecture.md §12](architecture.md#12-deliberate-extension-points))
 - REST API (DRF) reusing `policy.py` unchanged
-- WebSocket live updates (Channels)
+- WebSocket / Channels — only if two-way features (chat, presence) are ever wanted; one-way live updates use SSE (Phase 8)
 - MFA / TOTP
 - S3 media storage
 - Postgres migration (schema is kept portable — [architecture.md §5.6](architecture.md#56-database-notes))

@@ -96,8 +96,8 @@
       {% if unassigned_employee_count is not None %}
         <div class="card">
           <div class="stat">{{ unassigned_employee_count }}</div>
-          <div class="stat-label">Verified employees registered</div>
-          <p class="help">They see nothing until you add them to a project.</p>
+          <div class="stat-label">Employees on no project</div>
+          <p class="help">Verified, but they see nothing until someone adds them to a project.</p>
         </div>
       {% endif %}
       {% if user.is_director %}

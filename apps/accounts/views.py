@@ -5,6 +5,7 @@ import logging
 from django.contrib import messages
 from django.contrib.auth import get_user_model, login, logout, update_session_auth_hash
 from django.shortcuts import redirect, render
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
@@ -83,6 +84,20 @@ def resend_verification(request):
     return render(request, "accounts/resend_verification.html", {"form": form})
 
 
+def _safe_next(request):
+    """The ?next= target, only if it stays on this site.
+
+    Unchecked, `?next=https://evil.example` turns a genuine sign-in into a
+    phishing hand-off: the user authenticates here and lands on a look-alike.
+    """
+    target = request.GET.get("next")
+    if target and url_has_allowed_host_and_scheme(
+        target, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        return target
+    return None
+
+
 @require_http_methods(["GET", "POST"])
 @never_cache
 def login_view(request):
@@ -101,7 +116,7 @@ def login_view(request):
             user.save(update_fields=["last_login_ip"])
 
             logger.info("Login succeeded for user %s", user.pk)
-            return redirect(request.GET.get("next") or "dashboard:home")
+            return redirect(_safe_next(request) or "dashboard:home")
 
         logger.info("Login failed for %r from %s", request.POST.get("email"), client_ip(request))
         show_resend = any(error.code == "unverified" for error in form.non_field_errors().as_data())

@@ -15,7 +15,7 @@ from apps.accounts.models import Role, User
 from apps.accounts.services import vacancies
 from apps.core import policy
 from apps.projects.forms import AssignmentSearchForm
-from apps.projects.models import Project
+from apps.projects.models import Project, ProjectAssignment
 from apps.tasks.models import CLOSED_STATUSES, Task, TaskStatus
 
 
@@ -75,11 +75,23 @@ def home(request):
         # Open registration only works if someone can see the new arrivals.
         # Without this count, sign-ups sit invisible and never get assigned
         # (references/architecture.md §6.1).
-        context["unassigned_employee_count"] = User.objects.filter(
-            role=Role.EMPLOYEE,
-            is_active=True,
-            email_verified_at__isnull=False,
-        ).count()
+        context["unassigned_employee_count"] = (
+            User.objects.filter(
+                role=Role.EMPLOYEE,
+                is_active=True,
+                email_verified_at__isnull=False,
+            )
+            # On no project at all — the people who otherwise sit invisible.
+            # An explicit subquery: excluding across the reverse relation
+            # would also drop people with no assignment rows, since the outer
+            # join gives them a NULL unassigned_at too.
+            .exclude(
+                pk__in=ProjectAssignment.objects.filter(unassigned_at__isnull=True).values(
+                    "employee_id"
+                )
+            )
+            .count()
+        )
 
     if user.role == Role.DIRECTOR:
         context["team_managers"] = User.objects.filter(

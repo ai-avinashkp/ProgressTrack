@@ -19,7 +19,8 @@ Authentication is **email + password** (no usernames). For the prototype, email 
 
 ### Non-goals (prototype scope)
 
-- No real-time collaboration (no WebSockets/Channels).
+- No real-time *collaboration* (no WebSockets/Channels, no chat or co-editing). One-way live
+  updates — notifications and task changes pushed to the browser — *are* in scope, over SSE (§5.5.1).
 - No SSO/OAuth, no MFA (hooks left open — see §12).
 - No multi-tenancy. One organization per deployment.
 - No object storage (S3) — local `MEDIA_ROOT` only.
@@ -252,6 +253,43 @@ Only a manager on the parent project (or an admin) can create one. Approving an 
 ### 5.5 notifications
 
 **`Notification`** — `recipient`, `verb`, `actor`, generic target (`content_type` + `object_id`), `read_at`, `emailed_at`, `created_at`. In-app bell + email fan-out via Celery.
+
+### 5.5.1 Live delivery — Server-Sent Events (decided 2026-11-20)
+
+**Decision: push over SSE, not HTMX polling** — chosen as the lower *server* load at the sizing
+target of ~10,000 concurrent users.
+
+| at 10k online | Polling every 20 s | SSE |
+|---|---|---|
+| Requests/s with nothing happening | ~500 full requests (session, user, policy, response) | ~0 — idle connections |
+| Steady CPU | ~1–2.5 cores answering "no change" | ≈0 idle; work only per real event |
+| Memory | low | tens of KB per open connection (~hundreds of MB total, async) |
+| Latency | up to the interval | ~instant |
+| Auth | every poll | once, at connect |
+
+Polling cost scales with *users × time*; SSE cost scales with *events*. In a progress tracker
+events are rare relative to a poll interval, so SSE wins by orders of magnitude on requests.
+WebSockets/Channels are not used: delivery is one-way, and bidirectional sockets would add a
+channel layer for no gain. Revisit only if chat or presence is ever added.
+
+How it must be built (Phase 8):
+
+- **One async endpoint**, `GET /events/`, served by an ASGI server (uvicorn). An async view
+  returning `StreamingHttpResponse` over an async generator. Everything else stays sync Django —
+  a sync worker would be pinned for the whole life of each connection, which is the one thing
+  that must not happen.
+- **One Redis pub/sub subscription per process**, fanned out in memory to that process's
+  connections — never one Redis connection per browser.
+- **Write first, then publish.** A notification is a `Notification` row before it is an event,
+  so delivery can change without touching the data, and a reconnecting browser catches up from
+  `Last-Event-ID` against the table.
+- **Auth and policy at connect.** The session authenticates the stream; each event is filtered
+  through the same policy as the page it refers to. A heartbeat comment every ~25 s keeps
+  proxies from idling the connection out.
+- **Deployment**: nginx `proxy_buffering off` and a long `proxy_read_timeout` on `/events/`;
+  HTTP/2, since HTTP/1.1 caps a browser at 6 connections per host (many tabs would stall).
+- **Client**: HTMX's SSE extension, vendored like the rest (no Node). EventSource reconnects on
+  its own; if SSE is blocked entirely, the bell falls back to a slow (60 s) poll.
 
 ### 5.6 Database notes
 

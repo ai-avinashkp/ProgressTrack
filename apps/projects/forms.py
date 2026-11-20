@@ -320,15 +320,9 @@ class ProjectStatusForm(forms.Form):
         if status == self.project.status:
             raise ValidationError(f"The project is already {self.project.get_status_display()}.")
 
-        if status not in ASSIGNABLE_STATUSES and self.project.active_assignments().exists():
-            # Not a hard block: work legitimately gets paused or finished with a
-            # team still attached. Say what it will do so it is not a surprise.
-            self.add_error(
-                "status",
-                "This project still has people assigned — they will keep access but "
-                "no one new can be added. Remove them first if that is not what you want.",
-            )
-
+        # Deliberately no block for a team still being attached: work is
+        # legitimately paused or finished with people on it. The view's
+        # confirmation step says what that means instead.
         return status
 
 

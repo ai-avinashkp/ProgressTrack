@@ -37,6 +37,24 @@ ROLE_RANK = {Role.EMPLOYEE: 0, Role.MANAGER: 1, Role.DIRECTOR: 2, Role.ADMIN: 3}
 #: Roles that can be accountable for a project.
 OWNER_ROLES = frozenset({Role.MANAGER, Role.DIRECTOR, Role.ADMIN})
 
+_org_chart_version = 0
+
+
+def org_chart_version():
+    """Bumped by signals on every User save/delete (see signals.py).
+
+    Invalidates memoised reporting chains. Per process, which is enough: the
+    memo lives on a single request's user object. A queryset .update() of
+    `manager` bypasses signals — nothing in the app does that, and the admin
+    edits reporting lines through save().
+    """
+    return _org_chart_version
+
+
+def bump_org_chart_version():
+    global _org_chart_version
+    _org_chart_version += 1
+
 
 def validate_timezone(value):
     if value not in zoneinfo.available_timezones():
@@ -187,13 +205,23 @@ class User(UUIDModel, AbstractBaseUser, PermissionsMixin):
         Walked breadth-first over `manager`, one query per level. The `seen` set
         makes it terminate even if bad data ever forms a cycle — the forms
         prevent one, but the admin and raw SQL do not.
+
+        Memoised on this instance, because one page asks many policies about the
+        same director (a task page asked 24 times). The memo is stamped with
+        `org_chart_version()`, which any User save or delete bumps, so it can
+        never outlive a change to the org chart made through the ORM.
         """
+        memo = getattr(self, "_chain_memo", None)
+        if memo is not None and memo[0] == org_chart_version():
+            return set(memo[1])
+
         seen = set()
         frontier = {self.pk}
         while frontier:
             below = set(User.objects.filter(manager_id__in=frontier).values_list("pk", flat=True))
             frontier = below - seen - {self.pk}
             seen |= frontier
+        self._chain_memo = (org_chart_version(), frozenset(seen))
         return seen
 
     def mark_email_verified(self):

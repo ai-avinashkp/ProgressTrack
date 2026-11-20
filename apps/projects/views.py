@@ -294,6 +294,12 @@ def project_status(request, project):
                 ),
                 consequences=[
                     "Nobody new can be added to the team while it is in this state.",
+                    (
+                        f"This project still has people assigned ({team} on the team). "
+                        "They keep their access; remove them first if that is not what you want."
+                    )
+                    if (team := project.active_assignments().count())
+                    else "",
                     "You can change the status back later.",
                 ],
                 action_label=f"Mark as {new_status.label}",
