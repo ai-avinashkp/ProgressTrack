@@ -20,7 +20,11 @@
       </p>
     </div>
     <div style="display:flex;gap:.5rem;flex-wrap:wrap">
-      {% if transitions %}<a class="btn" href="{% url 'tasks:status' task.pk %}">Change status</a>{% endif %}
+      {% if transitions %}
+        {# A link without JS; with HTMX it loads the form into the dialog below, which then opens. #}
+        <a class="btn" href="{% url 'tasks:status' task.pk %}"
+           hx-get="{% url 'tasks:status' task.pk %}" hx-target="#status-modal-body">Change status</a>
+      {% endif %}
       {% if can_reopen %}<a class="btn" href="{% url 'tasks:reopen' task.pk %}">Reopen</a>{% endif %}
       {% if can_assign %}<a class="btn ghost" href="{% url 'tasks:assign' task.pk %}">Assign</a>{% endif %}
       {% if can_edit %}<a class="btn ghost" href="{% url 'tasks:update' task.pk %}">Edit</a>{% endif %}
@@ -270,5 +274,9 @@
     <p class="muted">
       No updates yet. Writing them &mdash; Markdown plus screenshots &mdash; arrives in Phase 6.
     </p>
+  {% endif %}
+
+  {% if transitions %}
+    {% include "partials/_modal.html" with modal_id="status-modal" modal_title="Change status" %}
   {% endif %}
 {% endblock %}

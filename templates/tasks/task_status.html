@@ -3,27 +3,5 @@
 
 {% block content %}
   <h1>Change status</h1>
-  <p class="sub">
-    “{{ task.title }}” is <strong>{{ task.get_status_display }}</strong>.
-    {% if user.is_employee %}
-      Marking work Done is your manager's call &mdash; move it to Ready for review when it's finished.
-    {% endif %}
-  </p>
-
-  <div class="card" style="margin-bottom:1.5rem">
-    <div class="stat-label" style="margin-bottom:.4rem">What each choice means</div>
-    <dl style="margin:0">
-      {% for label, help in form.status_help %}
-        <dt style="font-weight:600">{{ label }}</dt>
-        <dd class="muted" style="margin:0 0 .5rem">{{ help }}</dd>
-      {% endfor %}
-    </dl>
-  </div>
-
-  <form method="post" novalidate>
-    {% csrf_token %}
-    {% include "partials/_form.html" %}
-    <button type="submit">Move task</button>
-    <a class="btn ghost" href="{% url 'tasks:detail' task.pk %}">Cancel</a>
-  </form>
+  {% include "tasks/_status_form.html" %}
 {% endblock %}

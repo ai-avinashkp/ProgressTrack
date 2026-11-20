@@ -7,6 +7,7 @@ change) goes through the confirmation step in apps/core/confirm.py.
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
 from django.db.models import Q
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -14,6 +15,7 @@ from django.views.decorators.http import require_http_methods
 
 from apps.core import policy
 from apps.core.confirm import confirmation_page, is_confirmed
+from apps.core.htmx import is_htmx
 from apps.core.mixins import policy_required
 from apps.core.models import AuditAction, record_audit
 
@@ -31,6 +33,8 @@ from .services import (
     responsibilities,
     vacancies,
 )
+
+PEOPLE_PER_PAGE = 25
 
 
 def _plural(n, word, plural=None):
@@ -61,11 +65,18 @@ def user_list(request):
     elif state == "deactivated":
         people = people.filter(deactivated_at__isnull=False)
 
+    page = Paginator(people, PEOPLE_PER_PAGE).get_page(request.GET.get("page"))
+
+    if is_htmx(request) and "page" in request.GET:
+        # "Load more": just the next rows, plus the next button if any.
+        return render(request, "accounts/people/_people_rows.html", {"page": page})
+
     return render(
         request,
         "accounts/people/user_list.html",
         {
-            "people": people,
+            "page": page,
+            "people": page.object_list,
             "q": q,
             "role": role,
             "state": state,

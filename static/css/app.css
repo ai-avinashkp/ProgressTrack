@@ -198,6 +198,14 @@ button:active, .btn:active { box-shadow: inset 3px 3px 6px var(--shade), inset -
 .w-progress { width: 20%; }
 .inline { display: inline; }
 .click { cursor: pointer; }
+.strong { font-weight: 600; }
+.ml-0 { margin-left: 0; }
+.list-indent { padding-left: 1.1rem; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+           clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+label.check { display: flex; gap: .35rem; align-items: center; font-weight: 400; margin: 0; }
+.wip-card { text-align: center; min-width: 8rem; }
+tr.closed td { opacity: .6; }
 [x-cloak] { display: none !important; }
 
 /* ---- Accessibility ---------------------------------------------------- */

@@ -17,6 +17,7 @@ from django.views.decorators.http import require_http_methods
 
 from apps.core import policy
 from apps.core.confirm import confirmation_page, is_confirmed
+from apps.core.htmx import is_htmx, template_for
 from apps.core.mixins import deny, policy_required
 from apps.core.models import AuditAction, record_audit
 from apps.projects.models import Project
@@ -88,7 +89,7 @@ def my_tasks(request):
 
     return render(
         request,
-        "tasks/my_tasks.html",
+        template_for(request, "tasks/my_tasks.html", "tasks/_board.html"),
         {
             "groups": group_by_status(task_list),
             "filters": filters,
@@ -312,7 +313,15 @@ def task_status(request, task):
         messages.success(request, f"Task is now {task.get_status_display()}.")
         return redirect("tasks:detail", pk=task.pk)
 
-    return render(request, "tasks/task_status.html", {"form": form, "task": task})
+    # Fetched by HTMX into the task page's dialog: just the form. Its submit is
+    # an ordinary POST to this view, so validation errors and the confirmation
+    # step for Done / Cancelled behave exactly as on the full page.
+    template = (
+        "tasks/_status_form.html"
+        if is_htmx(request) and request.method == "GET"
+        else "tasks/task_status.html"
+    )
+    return render(request, template, {"form": form, "task": task})
 
 
 # ---------------------------------------------------------------------------

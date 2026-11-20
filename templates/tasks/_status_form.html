@@ -1,0 +1,28 @@
+{% comment %}
+The status form, on its own page (task_status.html) or loaded into the task
+page's dialog by HTMX. The action is explicit so it posts to the status view
+from either place.
+{% endcomment %}
+<p class="muted mt-0">
+  “{{ task.title }}” is <strong>{{ task.get_status_display }}</strong>.
+  {% if user.is_employee %}Marking work Done is your manager's call &mdash; move it to Ready for review when it's finished.{% endif %}
+</p>
+
+<details class="mb-2">
+  <summary class="muted click">What each choice means</summary>
+  <dl class="mt-1 mb-0">
+    {% for label, help in form.status_help %}
+      <dt class="strong">{{ label }}</dt>
+      <dd class="muted ml-0 mb-1">{{ help }}</dd>
+    {% endfor %}
+  </dl>
+</details>
+
+<form method="post" action="{% url 'tasks:status' task.pk %}" novalidate>
+  {% csrf_token %}
+  {% include "partials/_form.html" %}
+  <div class="row">
+    <button type="submit">Move task</button>
+    <a class="btn ghost" href="{% url 'tasks:detail' task.pk %}">Cancel</a>
+  </div>
+</form>

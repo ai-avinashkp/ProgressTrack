@@ -1,0 +1,41 @@
+{% comment %}
+One page of People rows. The trailing "Load more" row replaces itself (outerHTML)
+with the next page's rows and, if there is one, the next button. Without JS it
+is a plain link to ?page=N.
+{% endcomment %}
+{% for person in page.object_list %}
+  <tr>
+    <td>{{ person.full_name }}<br><span class="muted small">{{ person.email }}</span></td>
+    <td>{{ person.get_role_display }}</td>
+    <td class="muted">{% if person.manager %}{{ person.manager.full_name }}{% else %}&mdash;{% endif %}</td>
+    <td>
+      {% if person.is_deactivated %}<span class="pill warn">Deactivated</span>
+      {% elif person.is_pending_invite %}<span class="pill">Invited</span>
+      {% else %}<span class="pill ok">Active</span>{% endif %}
+    </td>
+    <td class="right nowrap">
+      <a class="btn ghost" href="{% url 'accounts:user_edit' person.pk %}">Edit</a>
+      {% if person.is_pending_invite %}
+        <form method="post" action="{% url 'accounts:user_resend_invite' person.pk %}" class="inline">
+          {% csrf_token %}<button class="btn ghost" type="submit">Resend invite</button>
+        </form>
+      {% endif %}
+      {% if person.is_deactivated and person.pk != user.pk %}
+        <form method="post" action="{% url 'accounts:user_reactivate' person.pk %}" class="inline">
+          {% csrf_token %}<button class="btn ghost" type="submit">Reactivate</button>
+        </form>
+      {% endif %}
+    </td>
+  </tr>
+{% empty %}
+  <tr><td colspan="5" class="muted">Nobody matches.</td></tr>
+{% endfor %}
+{% if page.has_next %}
+  <tr id="load-more">
+    <td colspan="5" class="right">
+      <span class="muted small">Showing {{ page.end_index }} of {{ page.paginator.count }}</span>
+      <a class="btn ghost" href="{% querystring page=page.next_page_number %}"
+         hx-get="{% querystring page=page.next_page_number %}" hx-target="#load-more" hx-swap="outerHTML">Load more</a>
+    </td>
+  </tr>
+{% endif %}

@@ -14,6 +14,7 @@ from django.views.decorators.http import require_http_methods
 from apps.accounts.models import Role, User
 from apps.accounts.services import vacancies
 from apps.core import policy
+from apps.core.htmx import is_htmx
 from apps.projects.forms import AssignmentSearchForm
 from apps.projects.models import Project, ProjectAssignment
 from apps.tasks.models import CLOSED_STATUSES, Task, TaskStatus
@@ -72,6 +73,10 @@ def home(request):
         "searching": bool(request.GET),
         "can_create": policy.can_create_project(user),
     }
+
+    if is_htmx(request):
+        # Live search: only the list is swapped, so skip every other section.
+        return render(request, "dashboard/_project_list.html", context)
 
     # Role sections below the project list. Each is a fixed number of queries.
     context["attention"] = dashboard.attention(user)

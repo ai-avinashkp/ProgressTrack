@@ -1,78 +1,45 @@
 {% extends "base.html" %}
-{% block title %}My tasks{% endblock %}
+{% block title %}{% if user.is_employee %}My tasks{% else %}Tasks{% endif %}{% endblock %}
 {% block main_class %}wide{% endblock %}
 
 {% block content %}
-  <div class="spread" style="margin-bottom:1.25rem">
+  <div class="spread mb-2">
     <div>
       <h1>{% if user.is_employee %}My tasks{% else %}Tasks{% endif %}</h1>
-      <p class="sub" style="margin:0">
+      <p class="sub m-0">
         {% if user.is_employee %}
           Work assigned directly to you. Being on a project doesn't put its other tasks here.
         {% else %}
-          Tasks on your projects, plus your reports' work.
+          Tasks on your projects, plus your team's work.
         {% endif %}
       </p>
     </div>
     {% if user.is_employee %}
-      <div class="card" style="text-align:center;min-width:8rem">
-        <div class="stat">{{ wip }}<span class="muted" style="font-size:1rem">/{{ wip_limit }}</span></div>
+      <div class="card wip-card">
+        <div class="stat">{{ wip }}<span class="muted small">/{{ wip_limit }}</span></div>
         <div class="stat-label">In progress</div>
       </div>
     {% endif %}
   </div>
 
+  {% comment %}
+    A plain GET form that works without JS. HTMX upgrades it: results refresh as
+    you type (300 ms pause) or change a filter, only the board is swapped, and
+    the URL is updated so the filtered view can be bookmarked or shared.
+  {% endcomment %}
   <div class="toolbar">
-    <form method="get">
+    <form method="get" action="{% url 'tasks:mine' %}" role="search"
+          hx-get="{% url 'tasks:mine' %}" hx-target="#board" hx-push-url="true"
+          hx-trigger="input changed delay:300ms from:input[name=q], change"
+          hx-indicator="#board">
       {{ filters.q }}{{ filters.status }}{{ filters.priority }}
-      <label class="muted" style="display:flex;gap:.35rem;align-items:center;font-weight:400">
-        {{ filters.show_closed }} closed
-      </label>
-      <button class="btn ghost" type="submit">Filter</button>
+      <label class="check muted">{{ filters.overdue }} overdue</label>
+      <label class="check muted">{{ filters.show_closed }} closed</label>
+      <noscript><button class="btn ghost" type="submit">Filter</button></noscript>
     </form>
   </div>
 
-  {% for group in groups %}
-    <h2 style="font-size:1rem;margin-top:1.75rem">
-      {{ group.label }} <span class="muted">({{ group.tasks|length }})</span>
-    </h2>
-    <table>
-      <thead><tr><th>Task</th><th>Project</th><th>Priority</th><th>Progress</th><th>Due</th></tr></thead>
-      <tbody>
-        {% for task in group.tasks %}
-          <tr {% if group.is_closed %}style="opacity:.6"{% endif %}>
-            <td><a href="{% url 'tasks:detail' task.pk %}">{{ task.title }}</a></td>
-            <td class="muted">{{ task.project.code }}</td>
-            <td class="muted">{{ task.get_priority_display }}</td>
-            <td style="min-width:6rem">
-              {{ task.progress_percent }}%
-              <div class="meter"><span style="width:{{ task.progress_percent }}%"></span></div>
-            </td>
-            <td class="muted">
-              {% if task.due_date %}
-                {{ task.due_date|date:"d M" }}
-                {% if task.is_overdue %}<span class="pill warn">Overdue</span>{% endif %}
-              {% else %}&mdash;{% endif %}
-            </td>
-          </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  {% empty %}
-    {% if user.is_employee %}
-      <div class="alert">
-        <p style="margin:0 0 .5rem"><strong>No tasks assigned to you.</strong></p>
-        <p style="margin:0" class="muted">
-          Tasks appear here when a manager assigns one to you specifically. If you're on a
-          project but see nothing, that's expected — task access is granted per task.
-        </p>
-      </div>
-    {% else %}
-      <div class="alert">
-        <p style="margin:0" class="muted">
-          No tasks match. Create one from a project page.
-        </p>
-      </div>
-    {% endif %}
-  {% endfor %}
+  <div id="board" class="dim">
+    {% include "tasks/_board.html" %}
+  </div>
 {% endblock %}

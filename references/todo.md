@@ -358,7 +358,11 @@ See [architecture.md §2.2](architecture.md#22-modern-ui-no-node--how). Nothing 
   - [x] Director — the same across the whole line, plus **what work is waiting on**, counted by reason
   - [x] **"Employees on no project" list** — oldest sign-ups first, for managers, directors, and admins ([architecture.md §6.1](architecture.md#61-registration-and-zero-default-access))
   - [x] Admin — system health (Redis, task queue depth, database mode; never raises), recent audit activity, links to People and the Django admin. *Full audit-log viewer stays Phase 10.*
-- [ ] HTMX interactions: task list filter, inline status change, load-more, live review queue
+- [x] HTMX interactions — each a plain link/form without JS (`apps/core/htmx.py` picks full page vs fragment):
+  - [x] Task board and home project list filter as you type (300 ms pause), swap only the list, keep the URL in step
+  - [x] Inline status change: the task page's "Change status" loads the form into a dialog; its submit is an ordinary POST, so validation and the Done/Cancelled confirmation behave exactly as on the full page
+  - [x] People list: 25 per page with "Load more", filters preserved
+  - [ ] Live review queue → **Phase 7/8**: needs the review screen (7) and live delivery over SSE (8)
 - [ ] Accessibility pass: focus states, keyboard nav, ARIA on modals/toasts, `prefers-reduced-motion`
 
 **Done when:** the app is usable and looks intentional, and `node`/`npm` appear nowhere in the repo or run commands.

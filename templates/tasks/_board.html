@@ -1,0 +1,34 @@
+{% comment %} The board body. Swapped in by HTMX as the filters change (my_tasks.html). {% endcomment %}
+<p class="muted small mb-1" aria-live="polite">{{ total }} task{{ total|pluralize }}</p>
+{% for group in groups %}
+  <h2 class="mt-2">{{ group.label }} <span class="muted">({{ group.tasks|length }})</span></h2>
+  <div class="table-scroll">
+    <table class="list">
+      <thead><tr><th>Task</th><th>Project</th><th>Priority</th><th class="w-progress">Progress</th><th>Due</th></tr></thead>
+      <tbody>
+        {% for task in group.tasks %}
+          <tr{% if group.is_closed %} class="closed"{% endif %}>
+            <td><a href="{% url 'tasks:detail' task.pk %}">{{ task.title }}</a></td>
+            <td class="muted">{{ task.project.code }}</td>
+            <td class="muted">{{ task.get_priority_display }}</td>
+            <td>
+              <div class="meter"><span style="width:{{ task.progress_percent }}%"></span></div>
+              <span class="muted small">{{ task.progress_percent }}%</span>
+            </td>
+            <td class="muted">
+              {% if task.due_date %}{{ task.due_date|date:"d M" }}
+                {% if task.is_overdue %}<span class="pill warn">Overdue</span>{% endif %}
+              {% else %}&mdash;{% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% empty %}
+  {% if user.is_employee and not filters.data %}
+    {% include "partials/_empty.html" with title="No tasks assigned to you." body="Tasks appear here when a manager assigns one to you specifically. If you're on a project but see nothing, that's expected — task access is granted per task." %}
+  {% else %}
+    {% include "partials/_empty.html" with title="No tasks match." body="Try clearing a filter." %}
+  {% endif %}
+{% endfor %}

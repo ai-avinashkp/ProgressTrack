@@ -1,0 +1,60 @@
+{% comment %} The project list body. Swapped in by HTMX as the search changes (home.html). {% endcomment %}
+{% if rows %}
+  <div class="table-scroll">
+    <table class="list">
+      <thead>
+        <tr><th>Project</th><th>Status</th><th>Owner</th><th class="w-progress">Progress</th>
+            <th>{% if user.is_employee %}Your open tasks{% else %}Open tasks{% endif %}</th><th>Due</th></tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+          {% with p=row.project %}
+            <tr>
+              <td>
+                <a href="{% url 'projects:detail' p.pk %}"><strong>{{ p.name }}</strong></a><br>
+                <span class="muted small">{{ p.code }}</span>
+              </td>
+              <td><span class="pill">{{ p.get_status_display }}</span></td>
+              <td class="muted">{{ p.owner.full_name }}</td>
+              <td>
+                <div class="meter"><span style="width:{{ row.progress }}%"></span></div>
+                <span class="muted small">{{ row.progress }}%</span>
+              </td>
+              <td>
+                {{ row.open }}
+                {% if row.waiting %}<span class="pill warn">{{ row.waiting }} waiting</span>{% endif %}
+              </td>
+              <td class="muted">
+                {% if p.due_date %}{{ p.due_date|date:"d M Y" }}
+                  {% if p.is_overdue %}<span class="pill warn">Overdue</span>{% endif %}
+                {% else %}&mdash;{% endif %}
+              </td>
+            </tr>
+          {% endwith %}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+{% elif searching %}
+  {% include "partials/_empty.html" with title="Nothing matches." body="Try clearing the filter." %}
+
+{% elif user.is_employee %}
+  {% comment %}
+    Every new employee's literal first screen. It must explain the emptiness —
+    a blank page here reads as a broken app (architecture.md §6.1).
+  {% endcomment %}
+  <div class="alert">
+    <p class="mt-0 mb-1"><strong>You're all set up. No projects yet.</strong></p>
+    <p class="m-0 muted">
+      You'll see projects and tasks here as soon as a manager assigns them to you.
+      Nothing is missing or broken &mdash; access comes from assignment, and only from assignment.
+      Signed in as {{ user.email }}.
+    </p>
+  </div>
+
+{% else %}
+  <div class="alert"><strong>No projects yet.</strong>
+    {% if can_create %}<span class="muted">Start with <a href="{% url 'projects:create' %}">a new project</a>.</span>{% endif %}
+  </div>
+{% endif %}
