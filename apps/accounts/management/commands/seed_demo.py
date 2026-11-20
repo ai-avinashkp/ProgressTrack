@@ -26,7 +26,16 @@ from apps.projects.models import (
     ProjectRepository,
     ProjectStatus,
 )
-from apps.tasks.models import Priority, Subtask, SubtaskStatus, Task, TaskAssignment, TaskStatus
+from apps.tasks.models import (
+    BlockReason,
+    Priority,
+    Subtask,
+    SubtaskStatus,
+    Task,
+    TaskAssignment,
+    TaskBlock,
+    TaskStatus,
+)
 
 DEMO_DOMAIN = "epp.local"
 DEMO_PASSWORD = "DemoPassw0rd!2026"  # noqa: S105  (fixture credential, dev only)
@@ -165,6 +174,10 @@ PROJECTS = [
                 "hours": 6,
                 "assignee": "emp.novak",
                 "due_in": 25,
+                "waiting": (
+                    BlockReason.DEPENDENCY,
+                    "Payments team has not published the refund endpoint contract yet.",
+                ),
             },
             {
                 "title": "Support ticket submission",
@@ -428,6 +441,14 @@ class Command(BaseCommand):
                     )
 
                 assignee = users[spec_task["assignee"]] if spec_task.get("assignee") else owner
+
+                if waiting := spec_task.get("waiting"):
+                    reason, note = waiting
+                    TaskBlock.objects.get_or_create(
+                        task=task,
+                        resolved_at=None,
+                        defaults={"reason": reason, "note": note, "raised_by": assignee},
+                    )
 
                 for order, sub in enumerate(spec_task.get("subtasks", []), start=1):
                     done = sub.get("done", False)

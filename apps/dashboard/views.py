@@ -1,24 +1,75 @@
-"""Role-aware landing page.
+"""The home page: every project you can see, at the top, then role-specific notes.
 
-Still the Phase 1 shell plus a few counts. The real content — task lists,
-review queues, workload — arrives in Phase 5.
+Projects are the way in. A project's page lists its tasks (only the ones you may
+see), and a task's page carries a breadcrumb back: Projects > project > Tasks >
+task. The nav bar no longer carries Projects / My tasks links — this page is
+both. The full Phase 5 dashboard (review queue, workload) builds on it.
 """
 
 from django.contrib.auth.decorators import login_required
+from django.db.models import Avg, Count, Q
 from django.shortcuts import render
 from django.views.decorators.http import require_http_methods
 
 from apps.accounts.models import Role, User
 from apps.accounts.services import vacancies
 from apps.core import policy
+from apps.projects.forms import AssignmentSearchForm
 from apps.projects.models import Project
+from apps.tasks.models import CLOSED_STATUSES, Task, TaskStatus
+
+
+def _task_stats(user, projects):
+    """Per-project numbers counted over the tasks `user` may see.
+
+    Aggregated over a plain pk list rather than over visible_to() directly:
+    that queryset joins assignments, and grouping across the join would count
+    a task once per assignee.
+    """
+    visible_ids = Task.objects.visible_to(user).filter(project__in=projects).values("pk")
+    rows = (
+        Task.objects.filter(pk__in=visible_ids)
+        .values("project_id")
+        .annotate(
+            progress=Avg("progress_percent"),
+            open=Count("pk", filter=~Q(status__in=CLOSED_STATUSES)),
+            waiting=Count("pk", filter=Q(status=TaskStatus.BLOCKED)),
+        )
+    )
+    return {row["project_id"]: row for row in rows}
 
 
 @login_required
 @require_http_methods(["GET"])
 def home(request):
     user = request.user
-    context = {"role": user.role}
+
+    search = AssignmentSearchForm(request.GET or None)
+    projects = Project.objects.visible_to(user).select_related("owner").order_by("code")
+    if search.is_valid():
+        if q := search.cleaned_data.get("q"):
+            projects = projects.filter(Q(code__icontains=q) | Q(name__icontains=q))
+        if status := search.cleaned_data.get("status"):
+            projects = projects.filter(status=status)
+
+    projects = list(projects)
+    stats = _task_stats(user, projects)
+    rows = [
+        {
+            "project": p,
+            "progress": round(stats.get(p.pk, {}).get("progress") or 0),
+            "open": stats.get(p.pk, {}).get("open", 0),
+            "waiting": stats.get(p.pk, {}).get("waiting", 0),
+        }
+        for p in projects
+    ]
+
+    context = {
+        "rows": rows,
+        "search": search,
+        "searching": bool(request.GET),
+        "can_create": policy.can_create_project(user),
+    }
 
     if user.role in (Role.MANAGER, Role.DIRECTOR) or user.is_administrator:
         # Open registration only works if someone can see the new arrivals.
@@ -31,14 +82,10 @@ def home(request):
         ).count()
 
     if user.role == Role.DIRECTOR:
-        chain = user.reporting_chain_ids()
         context["team_managers"] = User.objects.filter(
             manager=user, role__in=[Role.MANAGER, Role.DIRECTOR]
         ).order_by("full_name")
-        context["chain_size"] = len(chain)
-        context["chain_projects"] = (
-            Project.objects.visible_to(user).select_related("owner").order_by("code")
-        )
+        context["chain_size"] = len(user.reporting_chain_ids())
 
     if policy.can_view_users(user):
         found = vacancies()

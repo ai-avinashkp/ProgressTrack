@@ -126,6 +126,10 @@ def task_detail(request, task):
             )
             or (task.is_assigned_to(request.user) and not task.is_closed),
             "links": task.branch_links(),
+            "current_block": task.current_block,
+            "past_blocks": task.blocks.filter(resolved_at__isnull=False).select_related(
+                "raised_by", "resolved_by"
+            ),
         },
     )
 
@@ -295,7 +299,14 @@ def task_status(request, task):
                 cancel_url=reverse("tasks:detail", args=[task.pk]),
                 danger=new_status == TaskStatus.CANCELLED,
             )
-        change_status(task, new_status, actor=request.user, request=request)
+        change_status(
+            task,
+            new_status,
+            actor=request.user,
+            request=request,
+            block_reason=form.cleaned_data.get("reason", ""),
+            block_note=form.cleaned_data.get("note", ""),
+        )
         messages.success(request, f"Task is now {task.get_status_display()}.")
         return redirect("tasks:detail", pk=task.pk)
 

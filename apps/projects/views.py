@@ -21,7 +21,6 @@ from apps.core.models import AuditAction, record_audit
 from apps.tasks.models import Task
 
 from .forms import (
-    AssignmentSearchForm,
     MilestoneForm,
     ProjectAssignmentForm,
     ProjectForm,
@@ -52,27 +51,11 @@ logger = logging.getLogger("security")
 @login_required
 @require_http_methods(["GET"])
 def project_list(request):
-    """Projects the requester may see — which for a new employee is none."""
-    search = AssignmentSearchForm(request.GET or None)
-    projects = Project.objects.visible_to(request.user).select_related("owner")
-
-    if search.is_valid():
-        if q := search.cleaned_data.get("q"):
-            from django.db.models import Q
-
-            projects = projects.filter(Q(code__icontains=q) | Q(name__icontains=q))
-        if status := search.cleaned_data.get("status"):
-            projects = projects.filter(status=status)
-
-    return render(
-        request,
-        "projects/project_list.html",
-        {
-            "projects": projects,
-            "search": search,
-            "can_create": policy.can_create_project(request.user),
-        },
-    )
+    """The project list now *is* the home page; this URL keeps old links working."""
+    target = reverse("dashboard:home")
+    if request.GET:
+        target = f"{target}?{request.GET.urlencode()}"
+    return redirect(target)
 
 
 @login_required
@@ -413,7 +396,7 @@ def project_delete(request, project):
     code = project.code
     delete_project(project, actor=request.user, request=request)
     messages.success(request, f"Deleted {code}. An administrator can restore it.")
-    return redirect("projects:list")
+    return redirect("dashboard:home")
 
 
 @login_required

@@ -1,12 +1,25 @@
 from django.contrib import admin
 
-from .models import Screenshot, Task, TaskAssignment, TaskUpdate
+from .models import Screenshot, Task, TaskAssignment, TaskBlock, TaskUpdate
 
 
 class TaskAssignmentInline(admin.TabularInline):
     model = TaskAssignment
     extra = 0
     autocomplete_fields = ["employee", "assigned_by"]
+
+
+class TaskBlockInline(admin.TabularInline):
+    """Read-only: waits are opened and closed by status changes, never by hand."""
+
+    model = TaskBlock
+    extra = 0
+    can_delete = False
+    fields = ["reason", "note", "raised_by", "raised_at", "resolved_by", "resolved_at"]
+    readonly_fields = fields
+
+    def has_add_permission(self, request, obj=None):
+        return False
 
 
 class ScreenshotInline(admin.TabularInline):
@@ -17,7 +30,7 @@ class ScreenshotInline(admin.TabularInline):
 
 @admin.register(Task)
 class TaskAdmin(admin.ModelAdmin):
-    inlines = [TaskAssignmentInline]
+    inlines = [TaskAssignmentInline, TaskBlockInline]
     list_display = [
         "title",
         "project",

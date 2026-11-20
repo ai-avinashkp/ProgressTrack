@@ -232,7 +232,7 @@ class TestAssignableEmployeesOrdering:
 
 class TestProjectViews:
     def test_list_requires_login(self, client):
-        response = client.get(reverse("projects:list"))
+        response = client.get(reverse("dashboard:home"))
 
         assert response.status_code == 302
 
@@ -240,7 +240,7 @@ class TestProjectViews:
         ProjectFactory()
         client.force_login(employee)
 
-        body = client.get(reverse("projects:list")).content.decode()
+        body = client.get(reverse("dashboard:home")).content.decode()
 
         assert "No projects yet" in body
         assert "only from assignment" in body
@@ -251,7 +251,7 @@ class TestProjectViews:
         assign_to_project(employee, mine)
         client.force_login(employee)
 
-        body = client.get(reverse("projects:list")).content.decode()
+        body = client.get(reverse("dashboard:home")).content.decode()
 
         assert "Mine" in body
         assert "Theirs" not in body

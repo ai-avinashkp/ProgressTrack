@@ -1,73 +1,124 @@
 {% extends "base.html" %}
-{% block title %}Dashboard{% endblock %}
+{% block title %}Projects{% endblock %}
+{% block main_class %}wide{% endblock %}
 
 {% block content %}
-  <h1>Hello, {{ user.full_name }}</h1>
-  <p class="sub">Signed in as {{ user.email }} &middot; {{ user.get_role_display }}</p>
+  {% if vacancy_count %}
+    <div class="alert error">
+      <strong>{{ vacancy_count }}</strong> item{{ vacancy_count|pluralize }} belong to someone
+      who can no longer act. <a href="{% url 'accounts:user_list' %}">Hand them over</a>.
+    </div>
+  {% endif %}
 
-  {% if user.is_employee %}
+  <div class="spread" style="margin-bottom:1.25rem">
+    <div>
+      <h1>Projects</h1>
+      <p class="sub" style="margin:0">
+        {% if user.is_employee %}Projects you've been assigned to. Open one to see your tasks.
+        {% elif user.is_director %}Everything owned down your line.
+        {% elif user.is_administrator %}Every project.
+        {% else %}Projects you own, plus your reports'.{% endif %}
+      </p>
+    </div>
+    {% if can_create %}<a class="btn" href="{% url 'projects:create' %}">New project</a>{% endif %}
+  </div>
+
+  {% if rows or searching %}
+    <div class="toolbar">
+      <form method="get">
+        {{ search.q }}{{ search.status }}
+        <button class="btn ghost" type="submit">Filter</button>
+      </form>
+    </div>
+  {% endif %}
+
+  {% if rows %}
+    <table class="list">
+      <thead>
+        <tr><th>Project</th><th>Status</th><th>Owner</th><th style="width:22%">Progress</th>
+            <th>{% if user.is_employee %}Your open tasks{% else %}Open tasks{% endif %}</th><th>Due</th></tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+          {% with p=row.project %}
+            <tr>
+              <td>
+                <a href="{% url 'projects:detail' p.pk %}"><strong>{{ p.name }}</strong></a><br>
+                <span class="muted" style="font-size:.85rem">{{ p.code }}</span>
+              </td>
+              <td><span class="pill">{{ p.get_status_display }}</span></td>
+              <td class="muted">{{ p.owner.full_name }}</td>
+              <td>
+                <div class="meter"><span style="width:{{ row.progress }}%"></span></div>
+                <span class="muted" style="font-size:.85rem">{{ row.progress }}%</span>
+              </td>
+              <td>
+                {{ row.open }}
+                {% if row.waiting %}<span class="pill warn">{{ row.waiting }} waiting</span>{% endif %}
+              </td>
+              <td class="muted">
+                {% if p.due_date %}{{ p.due_date|date:"d M Y" }}
+                  {% if p.is_overdue %}<span class="pill warn">Overdue</span>{% endif %}
+                {% else %}&mdash;{% endif %}
+              </td>
+            </tr>
+          {% endwith %}
+        {% endfor %}
+      </tbody>
+    </table>
+
+  {% elif searching %}
+    <div class="alert"><strong>Nothing matches.</strong>
+      <span class="muted">Try clearing the filter.</span></div>
+
+  {% elif user.is_employee %}
     {% comment %}
       Every new employee's literal first screen. It must explain the emptiness —
       a blank page here reads as a broken app (architecture.md §6.1).
-      Phase 5 replaces this with the real task list once one exists.
     {% endcomment %}
     <div class="alert">
-      <p style="margin:0 0 .5rem"><strong>You're all set up.</strong></p>
+      <p style="margin:0 0 .5rem"><strong>You're all set up. No projects yet.</strong></p>
       <p style="margin:0" class="muted">
         You'll see projects and tasks here as soon as a manager assigns them to you.
-        Nothing is missing — an account on its own doesn't come with any work attached.
+        Nothing is missing or broken &mdash; access comes from assignment, and only from assignment.
+        Signed in as {{ user.email }}.
       </p>
     </div>
 
   {% else %}
-    <div class="stack">
-      {% if vacancy_count %}
-        <div class="alert error">
-          <strong>{{ vacancy_count }}</strong> item{{ vacancy_count|pluralize }} belong to someone
-          who can no longer act. <a href="{% url 'accounts:user_list' %}">Hand them over</a>.
+    <div class="alert"><strong>No projects yet.</strong>
+      {% if can_create %}<span class="muted">Start with <a href="{% url 'projects:create' %}">a new project</a>.</span>{% endif %}
+    </div>
+  {% endif %}
+
+  {% if not user.is_employee %}
+    <div class="grid" style="margin-top:2rem">
+      {% if unassigned_employee_count is not None %}
+        <div class="card">
+          <div class="stat">{{ unassigned_employee_count }}</div>
+          <div class="stat-label">Verified employees registered</div>
+          <p class="help">They see nothing until you add them to a project.</p>
         </div>
       {% endif %}
-
-      <div class="alert">
-        <p style="margin:0 0 .5rem"><strong>{{ unassigned_employee_count }}</strong>
-          verified employee{{ unassigned_employee_count|pluralize }} registered.</p>
-        <p style="margin:0" class="muted">
-          Until an employee is assigned to a project, they see nothing.
-          Add people from a project's page.
-        </p>
-      </div>
-
       {% if user.is_director %}
-        <h2 style="font-size:1.1rem;margin-bottom:.25rem">Your line</h2>
-        <p class="muted" style="margin-top:0">
-          {{ chain_size }} people report up to you, through
-          {{ team_managers|length }} manager{{ team_managers|length|pluralize }}:
-          {% for m in team_managers %}{{ m.full_name }}{% if not forloop.last %}, {% endif %}{% empty %}none yet{% endfor %}.
-        </p>
-        {% if chain_projects %}
-          <table>
-            <thead><tr><th>Project</th><th>Owner</th><th>Status</th></tr></thead>
-            <tbody>
-              {% for p in chain_projects %}
-                <tr>
-                  <td><a href="{% url 'projects:detail' p.pk %}">{{ p.code }}</a> {{ p.name }}</td>
-                  <td class="muted">{{ p.owner.full_name }}</td>
-                  <td><span class="pill">{{ p.get_status_display }}</span></td>
-                </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        {% else %}
-          <p class="muted">No projects in your line yet.</p>
-        {% endif %}
+        <div class="card">
+          <div class="stat">{{ chain_size }}</div>
+          <div class="stat-label">People in your line</div>
+          <p class="help">Through {% for m in team_managers %}{{ m.full_name }}{% if not forloop.last %}, {% endif %}{% empty %}no managers yet{% endfor %}.</p>
+        </div>
       {% endif %}
-
       {% if user.is_administrator %}
-        <p class="help">
-          <a href="{% url 'accounts:user_list' %}">People</a> &middot;
-          <a href="{% url 'admin:index' %}">Django admin</a> (restore deleted projects and tasks there)
-        </p>
+        <div class="card">
+          <div class="stat-label">Administration</div>
+          <p style="margin:.4rem 0 0"><a href="{% url 'accounts:user_list' %}">People</a> &middot;
+            <a href="{% url 'admin:index' %}">Django admin</a></p>
+          <p class="help">Deleted projects and tasks are restored in the Django admin.</p>
+        </div>
       {% endif %}
     </div>
+  {% endif %}
+
+  {% if user.is_employee and rows %}
+    <p class="help" style="margin-top:1.5rem"><a href="{% url 'tasks:mine' %}">All my tasks across projects</a></p>
   {% endif %}
 {% endblock %}

@@ -1,82 +1,29 @@
 {% comment %}
-Minimal shell for Phase 1. The real UI — Tailwind, HTMX, Alpine — lands in
-Phase 5, which replaces the <style> block below with static/dist/app.css.
-Deliberately no CDN links, so the CSP planned in Phase 10 stays satisfiable.
-{% endcomment %}{% load policy_tags %}
-<!doctype html>
+Interim shell until Phase 5's Tailwind build. Styles live in static/css/app.css
+and the theme toggle in static/js/theme.js — no inline <style> or <script>, so
+the CSP planned in Phase 10 stays satisfiable. No CDN links either.
+
+Navigation is deliberately short: the home page *is* the project list, and
+projects lead to their tasks, with breadcrumbs back up (partials/_breadcrumbs).
+{% endcomment %}{% load policy_tags static %}<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Employee Project Progress{% endblock %}</title>
-  <style>
-    :root { color-scheme: light dark; --fg:#111; --muted:#666; --bg:#fff; --line:#ddd; --accent:#2b5fd9; --err:#b3261e; --ok:#1b5e20; }
-    @media (prefers-color-scheme: dark) {
-      :root { --fg:#e8e8e8; --muted:#9a9a9a; --bg:#16181c; --line:#333; --accent:#7aa2f7; --err:#f2b8b5; --ok:#a5d6a7; }
-    }
-    * { box-sizing: border-box; }
-    body { margin:0; font:16px/1.55 system-ui,-apple-system,Segoe UI,sans-serif; color:var(--fg); background:var(--bg); }
-    header { border-bottom:1px solid var(--line); padding:.9rem 1.25rem; display:flex; gap:1rem; align-items:center; }
-    header a { color:var(--fg); text-decoration:none; font-weight:600; }
-    header nav { margin-left:auto; display:flex; gap:1rem; align-items:center; font-size:.9rem; }
-    main { max-width:44rem; margin:0 auto; padding:2rem 1.25rem 4rem; }
-    h1 { font-size:1.5rem; margin:0 0 .35rem; }
-    .sub { color:var(--muted); margin:0 0 1.75rem; }
-    label { display:block; font-weight:600; font-size:.9rem; margin-bottom:.3rem; }
-    input[type=text],input[type=email],input[type=password] {
-      width:100%; padding:.6rem .7rem; border:1px solid var(--line); border-radius:6px;
-      background:var(--bg); color:var(--fg); font-size:1rem;
-    }
-    .field { margin-bottom:1.15rem; }
-    .help { color:var(--muted); font-size:.82rem; margin-top:.3rem; }
-    button { padding:.65rem 1.15rem; border:0; border-radius:6px; background:var(--accent); color:#fff; font-size:1rem; font-weight:600; cursor:pointer; }
-    .errorlist { list-style:none; margin:.4rem 0 0; padding:0; color:var(--err); font-size:.87rem; }
-    .alert { border:1px solid var(--line); border-left:3px solid var(--accent); padding:.75rem 1rem; border-radius:4px; margin-bottom:1.25rem; }
-    .alert.error { border-left-color:var(--err); }
-    .alert.success { border-left-color:var(--ok); }
-    .muted { color:var(--muted); }
-    .stack > * + * { margin-top:.9rem; }
-    code { background:rgba(127,127,127,.14); padding:.12rem .35rem; border-radius:3px; font-size:.88em; }
-    .linkbtn { background:none; border:0; color:var(--accent); padding:0; font:inherit; cursor:pointer; text-decoration:underline; }
-    main.wide { max-width:64rem; }
-    table { width:100%; border-collapse:collapse; font-size:.93rem; }
-    th, td { text-align:left; padding:.55rem .6rem; border-bottom:1px solid var(--line); vertical-align:top; }
-    th { font-size:.78rem; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
-    .card { border:1px solid var(--line); border-radius:8px; padding:1rem 1.15rem; }
-    .grid { display:grid; gap:1rem; grid-template-columns:repeat(auto-fit,minmax(9rem,1fr)); }
-    .stat { font-size:1.6rem; font-weight:650; line-height:1.1; }
-    .stat-label { font-size:.78rem; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
-    .pill { display:inline-block; font-size:.74rem; font-weight:650; letter-spacing:.03em;
-            padding:.16rem .5rem; border-radius:99px; border:1px solid var(--line); color:var(--muted); }
-    .pill.ok { color:var(--ok); border-color:currentColor; }
-    .pill.warn { color:var(--err); border-color:currentColor; }
-    .toolbar { display:flex; gap:.75rem; align-items:center; flex-wrap:wrap; margin-bottom:1.5rem; }
-    .toolbar form { display:flex; gap:.5rem; align-items:center; }
-    .toolbar input, .toolbar select { padding:.45rem .55rem; border:1px solid var(--line);
-                                      border-radius:6px; background:var(--bg); color:var(--fg); }
-    .spread { display:flex; justify-content:space-between; align-items:flex-start; gap:1rem; }
-    .btn { display:inline-block; padding:.5rem .9rem; border-radius:6px; background:var(--accent);
-           color:#fff; text-decoration:none; font-size:.9rem; font-weight:600; border:0; cursor:pointer; }
-    .btn.ghost { background:none; color:var(--accent); border:1px solid var(--line); }
-    .btn.danger { background:none; color:var(--err); border:1px solid var(--line); }
-    .meter { height:6px; border-radius:99px; background:var(--line); overflow:hidden; }
-    .meter > span { display:block; height:100%; background:var(--accent); }
-    select, textarea { width:100%; padding:.6rem .7rem; border:1px solid var(--line);
-                       border-radius:6px; background:var(--bg); color:var(--fg); font:inherit; }
-    input[type=date], input[type=number] { padding:.6rem .7rem; border:1px solid var(--line);
-                       border-radius:6px; background:var(--bg); color:var(--fg); font:inherit; }
-    input[type=checkbox] { width:auto; }
-  </style>
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  {# Not deferred: applies the saved theme before first paint, avoiding a flash. #}
+  <script src="{% static 'js/theme.js' %}"></script>
 </head>
 <body>
   <header>
-    <a href="{% url 'dashboard:home' %}">Employee Project Progress</a>
-    <nav>
+    <a class="brand" href="{% url 'dashboard:home' %}">Employee Project Progress</a>
+    <nav aria-label="Account">
+      {# Hidden until theme.js runs: without JS the OS preference still applies. #}
+      <button type="button" id="theme-toggle" class="theme-toggle" hidden>Theme</button>
       {% if user.is_authenticated %}
-        <a href="{% url 'tasks:mine' %}" style="font-weight:400">My tasks</a>
-        <a href="{% url 'projects:list' %}" style="font-weight:400">Projects</a>
         {% can "view_users" user as show_people %}
-        {% if show_people %}<a href="{% url 'accounts:user_list' %}" style="font-weight:400">People</a>{% endif %}
+        {% if show_people %}<a href="{% url 'accounts:user_list' %}">People</a>{% endif %}
         <span class="muted">{{ user.full_name }} &middot; {{ user.get_role_display }}</span>
         <form method="post" action="{% url 'accounts:logout' %}">
           {% csrf_token %}
@@ -93,6 +40,8 @@ Deliberately no CDN links, so the CSP planned in Phase 10 stays satisfiable.
     {% for message in messages %}
       <div class="alert {{ message.tags }}">{{ message }}</div>
     {% endfor %}
+    {# Detail pages override this to place the trail just under their title. #}
+    {% block crumbs %}{% include "partials/_breadcrumbs.html" %}{% endblock %}
     {% block content %}{% endblock %}
   </main>
 </body>

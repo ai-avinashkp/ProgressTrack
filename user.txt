@@ -74,7 +74,7 @@ SEEDED WORK
 
   EPP-DEMO-001  Customer Portal Rebuild      owner Sam Rivera
                 Team: Anjali Patel (60%), Petra Novak (80%)
-                6 tasks across In progress / In review / Blocked / To do / Done
+                6 tasks across In progress / Ready for review / Waiting on something / To do / Done
                 Repo: github.com/acme-demo/customer-portal  (default main)
 
   EPP-DEMO-002  Internal Metrics Dashboard   owner Wei Chen
@@ -118,7 +118,7 @@ visibility (references/architecture.md 6.1):
   - Opening someone else's project or task URL returns 403.
 
 Three things employees cannot do, by design:
-  - Mark their own TASK Done. They move it to "In review"; a manager decides.
+  - Mark their own TASK Done. They move it to "Ready for review"; a manager decides.
     The Done option is not rendered for them, and posting it directly is
     rejected. (Subtasks are different - those are theirs to tick and untick.)
   - Be given a task on a project they are not a member of. The task assignment

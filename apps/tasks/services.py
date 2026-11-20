@@ -5,6 +5,7 @@ This module handles the quantitative rules (§7 task rules 5-7) and the writes.
 """
 
 from django.conf import settings
+from django.db import transaction
 from django.db.models import Count, Q
 from django.utils.timezone import now
 
@@ -16,6 +17,7 @@ from .models import (
     ESTIMATE_REQUIRED_PRIORITIES,
     WIP_STATUSES,
     TaskAssignment,
+    TaskBlock,
     TaskStatus,
 )
 
@@ -153,10 +155,36 @@ def unassign_task(assignment, actor, request=None):
     return True
 
 
-def change_status(task, new_status, actor, request=None):
+@transaction.atomic
+def change_status(task, new_status, actor, request=None, block_reason="", block_note=""):
+    """Move a task, keeping its waiting history in step.
+
+    Entering BLOCKED opens a TaskBlock with the reason; leaving it — for any
+    status, including a manager cancelling — closes it, so the time spent
+    waiting is known.
+    """
+    previous_status = task.status
     previous = task.get_status_display()
+    extra = {}
+
+    if previous_status == TaskStatus.BLOCKED and new_status != TaskStatus.BLOCKED:
+        block = task.current_block
+        if block is not None:
+            block.resolved_at = now()
+            block.resolved_by = actor
+            block.save(update_fields=["resolved_at", "resolved_by"])
+            extra["waited_hours"] = round(block.duration.total_seconds() / 3600, 1)
+            extra["waited_on"] = block.get_reason_display()
+
     task.status = new_status
     task.save(update_fields=["status", "updated_at"])
+
+    if new_status == TaskStatus.BLOCKED:
+        block = TaskBlock.objects.create(
+            task=task, reason=block_reason, note=block_note.strip(), raised_by=actor
+        )
+        extra["reason"] = block.get_reason_display()
+        extra["note"] = block.note
 
     record_audit(
         AuditAction.TASK_STATUS_CHANGED,
@@ -165,8 +193,19 @@ def change_status(task, new_status, actor, request=None):
         request=request,
         previous=previous,
         new=task.get_status_display(),
+        **extra,
     )
     return task
+
+
+def waiting_by_reason(tasks):
+    """Count open waits by reason — "4 waiting on requirements" — for dashboards."""
+    return (
+        TaskBlock.objects.filter(task__in=tasks, resolved_at__isnull=True)
+        .values("reason")
+        .annotate(count=Count("id"))
+        .order_by("-count")
+    )
 
 
 def reopen_task(task, actor, reason="", request=None):

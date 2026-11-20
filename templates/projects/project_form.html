@@ -18,7 +18,7 @@
     {% if project %}
       <a class="btn ghost" href="{% url 'projects:detail' project.pk %}">Cancel</a>
     {% else %}
-      <a class="btn ghost" href="{% url 'projects:list' %}">Cancel</a>
+      <a class="btn ghost" href="{% url 'dashboard:home' %}">Cancel</a>
     {% endif %}
   </form>
 {% endblock %}

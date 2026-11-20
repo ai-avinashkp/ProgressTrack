@@ -1,17 +1,15 @@
 {% extends "base.html" %}
 {% block title %}{{ task.title }}{% endblock %}
 {% block main_class %}wide{% endblock %}
+{% block crumbs %}{% endblock %}
 
 {% block content %}
-  <p class="muted" style="margin:0 0 .35rem;font-size:.88rem">
-    <a href="{% url 'projects:detail' task.project.pk %}">{{ task.project.code }}</a>
-    {% if task.milestone %} &rsaquo; {{ task.milestone.name }}{% endif %}
-  </p>
-
   <div class="spread" style="margin-bottom:1.25rem">
     <div>
-      <h1 style="margin-bottom:.15rem">{{ task.title }}</h1>
+      <h1 style="margin-bottom:.1rem">{{ task.title }}</h1>
+      {% include "partials/_breadcrumbs.html" %}
       <p class="sub" style="margin:0">
+        {% if task.milestone %}<span class="muted">{{ task.milestone.name }} &middot;</span>{% endif %}
         <span class="pill">{{ task.get_status_display }}</span>
         <span class="pill">{{ task.get_priority_display }}</span>
         {% if task.due_date %}
@@ -34,6 +32,21 @@
       {% endif %}
     </div>
   </div>
+
+  {% if task.status == "BLOCKED" %}
+    <div class="alert error">
+      {% if current_block %}
+        <p style="margin:0 0 .3rem"><strong>Waiting on something: {{ current_block.get_reason_display }}</strong></p>
+        <p style="margin:0">{{ current_block.note }}</p>
+        <p class="muted" style="margin:.35rem 0 0;font-size:.87rem">
+          Raised by {{ current_block.raised_by.full_name }} {{ current_block.raised_at|timesince }} ago
+        </p>
+      {% else %}
+        <strong>Waiting on something.</strong>
+        <span class="muted">No reason was recorded — this task was marked before reasons were required.</span>
+      {% endif %}
+    </div>
+  {% endif %}
 
   {% if needs_estimate %}
     <div class="alert error">
@@ -215,6 +228,23 @@
             <tr>
               <td>{{ a.employee.full_name }}</td>
               <td class="muted">{{ a.assigned_at|date:"d M Y" }} &ndash; {{ a.unassigned_at|date:"d M Y" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </details>
+  {% endif %}
+
+  {% if past_blocks %}
+    <details style="margin-bottom:2rem">
+      <summary class="muted" style="cursor:pointer">Past waits ({{ past_blocks|length }})</summary>
+      <table style="margin-top:.75rem">
+        <tbody>
+          {% for b in past_blocks %}
+            <tr>
+              <td>{{ b.get_reason_display }}<br><span class="muted">{{ b.note }}</span></td>
+              <td class="muted">{{ b.raised_at|date:"d M Y" }} &ndash; {{ b.resolved_at|date:"d M Y" }}<br>
+                waited {{ b.raised_at|timesince:b.resolved_at }}</td>
             </tr>
           {% endfor %}
         </tbody>

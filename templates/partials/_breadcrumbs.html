@@ -1,0 +1,10 @@
+{% comment %}
+Projects › <project> › Tasks › <task>, built from whatever is in context:
+`task`, else a `subtask`'s task, else `project`. Pages with none show nothing.
+Only {% if %} touches possibly-missing names — tests run with strict template
+variables, and an {% if %} is the one place a missing name is allowed.
+{% endcomment %}
+{% if task %}{% include "partials/_crumbs_trail.html" with t=task p=task.project %}
+{% elif subtask %}{% include "partials/_crumbs_trail.html" with t=subtask.task p=subtask.task.project %}
+{% elif project %}{% include "partials/_crumbs_trail.html" with t=None p=project %}
+{% endif %}

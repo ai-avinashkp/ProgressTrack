@@ -20,12 +20,37 @@ from apps.projects.repos import validate_branch_name
 
 
 class TaskStatus(models.TextChoices):
+    # The stored values never change; only the labels people read do. BLOCKED
+    # and IN_REVIEW were relabelled in Phase 4c to say what they mean.
     TODO = "TODO", "To do"
     IN_PROGRESS = "IN_PROGRESS", "In progress"
-    BLOCKED = "BLOCKED", "Blocked"
-    IN_REVIEW = "IN_REVIEW", "In review"
+    BLOCKED = "BLOCKED", "Waiting on something"
+    IN_REVIEW = "IN_REVIEW", "Ready for review"
     DONE = "DONE", "Done"
     CANCELLED = "CANCELLED", "Cancelled"
+
+
+#: One line per status, shown beside the choices so nobody has to guess.
+STATUS_HELP = {
+    TaskStatus.TODO: "Assigned, not being worked on right now.",
+    TaskStatus.IN_PROGRESS: "Being worked on. Counts towards the in-progress limit.",
+    TaskStatus.BLOCKED: "Can't continue until something outside your control arrives. "
+    "Say what it is.",
+    TaskStatus.IN_REVIEW: "Finished from your side; your manager checks it next.",
+    TaskStatus.DONE: "Accepted as complete. Closes the task.",
+    TaskStatus.CANCELLED: "Dropped. Closes the task and stops further updates.",
+}
+
+
+class BlockReason(models.TextChoices):
+    """Why a task is waiting. A fixed list, so stuck work can be counted by cause."""
+
+    REQUIREMENT = "REQUIREMENT", "Requirement missing or unclear"
+    DEPENDENCY = "DEPENDENCY", "Dependency not ready (component or other task)"
+    ACCESS = "ACCESS", "Access or credentials needed"
+    DECISION = "DECISION", "Decision needed"
+    EXTERNAL = "EXTERNAL", "External party"
+    OTHER = "OTHER", "Other"
 
 
 #: A task in one of these states takes no further assignment or updates.
@@ -185,6 +210,11 @@ class Task(UUIDModel, TimeStampedModel, SoftDeleteModel):
     def is_assigned_to(self, user):
         return self.assignments.filter(employee=user, unassigned_at__isnull=True).exists()
 
+    @property
+    def current_block(self):
+        """What this task is waiting on right now, or None."""
+        return self.blocks.filter(resolved_at__isnull=True).select_related("raised_by").first()
+
     def last_approved_update(self):
         return self.updates.filter(status=UpdateStatus.APPROVED).order_by("-submitted_at").first()
 
@@ -246,9 +276,10 @@ class Task(UUIDModel, TimeStampedModel, SoftDeleteModel):
 
 
 class SubtaskStatus(models.TextChoices):
+    # Same wording as the task-level status, so the two never disagree.
     TODO = "TODO", "To do"
     IN_PROGRESS = "IN_PROGRESS", "In progress"
-    BLOCKED = "BLOCKED", "Blocked"
+    BLOCKED = "BLOCKED", "Waiting on something"
     DONE = "DONE", "Done"
 
 
@@ -332,6 +363,54 @@ class Subtask(UUIDModel, TimeStampedModel, SoftDeleteModel):
         self.completed_by = None
         self.completed_at = None
         self.save(update_fields=["status", "completed_by", "completed_at", "updated_at"])
+
+
+class TaskBlock(UUIDModel):
+    """One spell of a task waiting on something: why, since when, until when.
+
+    Opened when a task moves to BLOCKED, closed when it moves anywhere else.
+    Kept after it closes, so a task's history shows every wait and how long it
+    lasted — and so stuck work can be counted by reason across a team.
+    """
+
+    task = models.ForeignKey("Task", on_delete=models.CASCADE, related_name="blocks")
+    reason = models.CharField(max_length=16, choices=BlockReason.choices)
+    note = models.CharField(max_length=300, help_text="What exactly is missing.")
+    raised_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="blocks_raised"
+    )
+    raised_at = models.DateTimeField(default=now)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    resolved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="blocks_resolved",
+    )
+
+    class Meta:
+        ordering = ["-raised_at"]
+        constraints = [
+            # A task waits on one thing at a time; a second open row would make
+            # "what is it waiting on?" ambiguous.
+            models.UniqueConstraint(
+                fields=["task"],
+                condition=Q(resolved_at__isnull=True),
+                name="one_open_block_per_task",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.task} waiting: {self.get_reason_display()}"
+
+    @property
+    def is_open(self):
+        return self.resolved_at is None
+
+    @property
+    def duration(self):
+        return (self.resolved_at or now()) - self.raised_at
 
 
 class TaskAssignmentQuerySet(models.QuerySet):

@@ -15,6 +15,8 @@ from apps.projects.repos import validate_branch_name
 
 from .models import (
     ESTIMATE_REQUIRED_PRIORITIES,
+    STATUS_HELP,
+    BlockReason,
     Priority,
     Subtask,
     SubtaskStatus,
@@ -184,9 +186,18 @@ class TaskStatusForm(forms.Form):
     """
 
     status = forms.ChoiceField(choices=[])
+    reason = forms.ChoiceField(
+        required=False,
+        label="Waiting on",
+        choices=[("", "Choose what it's waiting on"), *BlockReason.choices],
+        help_text="Only for “Waiting on something”.",
+    )
     note = forms.CharField(
         required=False,
-        widget=forms.TextInput(attrs={"placeholder": "Optional note for the log"}),
+        max_length=300,
+        label="What exactly is missing?",
+        widget=forms.TextInput(attrs={"placeholder": "e.g. Payments API contract not delivered"}),
+        help_text="Only for “Waiting on something”. Your manager sees this on the task.",
     )
 
     def __init__(self, *args, task=None, user=None, **kwargs):
@@ -198,6 +209,26 @@ class TaskStatusForm(forms.Form):
         self.fields["status"].choices = [
             (status, TaskStatus(status).label) for status in TaskStatus if status in allowed
         ]
+        #: For the template: what each offered status means.
+        self.status_help = [
+            (TaskStatus(status).label, STATUS_HELP[status])
+            for status in TaskStatus
+            if status in allowed
+        ]
+        if TaskStatus.BLOCKED not in allowed:
+            # Nothing to explain if waiting is not an option from here.
+            del self.fields["reason"]
+            del self.fields["note"]
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("status") == TaskStatus.BLOCKED:
+            # Required here, not on the fields: they only apply to one choice.
+            if not cleaned.get("reason"):
+                self.add_error("reason", "Say what kind of thing it's waiting on.")
+            if not (cleaned.get("note") or "").strip():
+                self.add_error("note", "Say what exactly is missing, so it can be chased.")
+        return cleaned
 
     def clean_status(self):
         status = self.cleaned_data["status"]

@@ -1,0 +1,26 @@
+{% comment %}
+The trail itself; see _breadcrumbs.html. Every level links back up, and the
+page you are on is marked aria-current instead of linked. "Tasks" points at
+the task list on the project page.
+{% endcomment %}
+{% with here=request.resolver_match.view_name %}
+<nav class="crumbs" aria-label="Breadcrumb">
+  <a href="{% url 'dashboard:home' %}">Projects</a>
+  <span class="sep" aria-hidden="true">›</span>
+  {% if here == "projects:detail" %}
+    <span aria-current="page">{{ p.name }}</span>
+  {% else %}
+    <a href="{% url 'projects:detail' p.pk %}">{{ p.name }}</a>
+  {% endif %}
+  {% if t %}
+    <span class="sep" aria-hidden="true">›</span>
+    <a href="{% url 'projects:detail' p.pk %}#tasks">Tasks</a>
+    <span class="sep" aria-hidden="true">›</span>
+    {% if here == "tasks:detail" %}
+      <span aria-current="page">{{ t.title }}</span>
+    {% else %}
+      <a href="{% url 'tasks:detail' t.pk %}">{{ t.title }}</a>
+    {% endif %}
+  {% endif %}
+</nav>
+{% endwith %}

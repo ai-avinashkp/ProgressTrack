@@ -322,6 +322,14 @@ Added after Phase 4b, on request. Design and the research behind it:
 10 tasks, gets the confirmation page on Delete (the owning manager gets 403), and deactivating Sam
 Rivera proposes the director as successor for 3 reports and 1 project.
 
+**Follow-ups, same phase (on request, 2026-11-20):**
+
+- [x] Status labels: BLOCKED → **"Waiting on something"**, IN_REVIEW → **"Ready for review"** (labels only; stored values unchanged). A one-line meaning beside each choice on the status page.
+- [x] Waiting requires a **reason** (requirement / dependency / access / decision / external / other) and a note. `TaskBlock` records each wait — opened on entry, closed on exit, duration kept; one open wait per task (partial unique constraint). `waiting_by_reason()` ready for the Phase 5 dashboard.
+- [x] **Navigation**: Projects / My tasks removed from the nav. The home page *is* the project list (search, progress, open + waiting counts per project, counted over visible tasks only). `/projects/` redirects home. Project page lists its tasks first.
+- [x] **Breadcrumbs** under the title: Projects › project › Tasks › task, on every project/task page.
+- [x] **Theme**: real light/dark toggle (saved per browser, OS preference until chosen, no flash). Three-tone neumorphic palette — page / card / raised — soft dark rather than high-contrast. Styles moved out of `base.html` into `static/css/app.css`; script in `static/js/theme.js` (no inline code, CSP-ready). This is an interim stylesheet; Phase 5's Tailwind build replaces the file, not the design tokens.
+
 **Not built, deliberately:**
 
 - **Open tasks are not auto-reassigned on deactivation.** Who should take a piece of work is a
