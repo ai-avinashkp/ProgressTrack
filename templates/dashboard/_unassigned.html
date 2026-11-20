@@ -1,0 +1,23 @@
+{% comment %}
+New sign-ups on no project. Without this list, open registration quietly fails:
+people register, verify, and sit invisible forever (architecture.md §6.1).
+{% endcomment %}
+<h2 class="mt-3">Employees on no project ({{ unassigned.total }})</h2>
+{% if unassigned.people %}
+  <div class="table-scroll">
+    <table>
+      <tbody>
+        {% for p in unassigned.people %}
+          <tr>
+            <td>{{ p.full_name }}<br><span class="muted small">{{ p.email }}</span></td>
+            <td class="muted right">joined {{ p.date_joined|timesince }} ago</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="help">They see nothing until someone adds them from a project's <strong>Add someone</strong> page.
+    {% if unassigned.total > unassigned.people|length %}Showing the {{ unassigned.people|length }} who have waited longest.{% endif %}</p>
+{% else %}
+  {% include "partials/_empty.html" with title="Everyone is on a project." body="New sign-ups will appear here until someone assigns them." %}
+{% endif %}

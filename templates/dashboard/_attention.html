@@ -1,0 +1,28 @@
+{% comment %} Open work that wants a look. Each card links to the filtered task board. {% endcomment %}
+<h2 class="mt-3">{% if user.is_employee %}Your work{% else %}Work in your projects{% endif %}</h2>
+<div class="grid">
+  <a class="card stat-link" href="{% url 'tasks:mine' %}?status=IN_PROGRESS">
+    <div class="stat">{{ attention.in_progress }}</div><div class="stat-label">In progress</div>
+  </a>
+  <a class="card stat-link{% if attention.waiting %} attn{% endif %}" href="{% url 'tasks:mine' %}?status=BLOCKED">
+    <div class="stat">{{ attention.waiting }}</div><div class="stat-label">Waiting on something</div>
+  </a>
+  <a class="card stat-link{% if attention.overdue %} attn{% endif %}" href="{% url 'tasks:mine' %}?overdue=on">
+    <div class="stat">{{ attention.overdue }}</div><div class="stat-label">Overdue</div>
+  </a>
+  <a class="card stat-link" href="{% url 'tasks:mine' %}?status=IN_REVIEW">
+    <div class="stat">{{ attention.in_review }}</div><div class="stat-label">Ready for review</div>
+  </a>
+  {% if user.is_employee %}
+    <div class="card{% if attention.changes_requested %} attn{% endif %}">
+      <div class="stat">{{ attention.changes_requested }}</div>
+      <div class="stat-label">Updates sent back to you</div>
+    </div>
+  {% else %}
+    <div class="card{% if review_queue %} attn{% endif %}">
+      <div class="stat">{{ review_queue }}</div>
+      <div class="stat-label">Updates to review</div>
+      <p class="help m-0">The review screen arrives in Phase 7.</p>
+    </div>
+  {% endif %}
+</div>

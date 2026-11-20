@@ -75,6 +75,8 @@ def my_tasks(request):
             tasks = tasks.filter(status=status)
         if priority := filters.cleaned_data.get("priority"):
             tasks = tasks.filter(priority=priority)
+        if filters.cleaned_data.get("overdue"):
+            tasks = tasks.filter(due_date__lt=now().date()).exclude(status__in=CLOSED_STATUSES)
         show_closed = filters.cleaned_data.get("show_closed")
 
     if not show_closed and not (filters.is_valid() and filters.cleaned_data.get("status")):

@@ -357,3 +357,4 @@ class TaskFilterForm(forms.Form):
     status = forms.ChoiceField(required=False, choices=[("", "Any status"), *TaskStatus.choices])
     priority = forms.ChoiceField(required=False, choices=[("", "Any priority"), *Priority.choices])
     show_closed = forms.BooleanField(required=False, label="Include done and cancelled")
+    overdue = forms.BooleanField(required=False, label="Overdue only")

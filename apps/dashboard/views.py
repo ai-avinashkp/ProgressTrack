@@ -18,6 +18,8 @@ from apps.projects.forms import AssignmentSearchForm
 from apps.projects.models import Project, ProjectAssignment
 from apps.tasks.models import CLOSED_STATUSES, Task, TaskStatus
 
+from . import services as dashboard
+
 
 def _task_stats(user, projects):
     """Per-project numbers counted over the tasks `user` may see.
@@ -70,6 +72,20 @@ def home(request):
         "searching": bool(request.GET),
         "can_create": policy.can_create_project(user),
     }
+
+    # Role sections below the project list. Each is a fixed number of queries.
+    context["attention"] = dashboard.attention(user)
+    if user.role != Role.EMPLOYEE:
+        context["review_queue"] = dashboard.review_queue_count(user)
+    if user.role in (Role.MANAGER, Role.DIRECTOR):
+        context["workload"] = dashboard.workload(dashboard.team_for(user))
+    if user.role == Role.DIRECTOR or user.is_administrator:
+        context["waiting_reasons"] = dashboard.waiting_reasons(user)
+    if policy.can_view_employee_directory(user):
+        context["unassigned"] = dashboard.unassigned_employees()
+    if user.is_administrator:
+        context["health"] = dashboard.system_health()
+        context["recent_audit"] = dashboard.recent_audit()
 
     if user.role in (Role.MANAGER, Role.DIRECTOR) or user.is_administrator:
         # Open registration only works if someone can see the new arrivals.

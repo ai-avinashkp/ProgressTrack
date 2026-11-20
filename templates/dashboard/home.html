@@ -91,34 +91,21 @@
     </div>
   {% endif %}
 
-  {% if not user.is_employee %}
-    <div class="grid" style="margin-top:2rem">
-      {% if unassigned_employee_count is not None %}
-        <div class="card">
-          <div class="stat">{{ unassigned_employee_count }}</div>
-          <div class="stat-label">Employees on no project</div>
-          <p class="help">Verified, but they see nothing until someone adds them to a project.</p>
-        </div>
-      {% endif %}
-      {% if user.is_director %}
-        <div class="card">
-          <div class="stat">{{ chain_size }}</div>
-          <div class="stat-label">People in your line</div>
-          <p class="help">Through {% for m in team_managers %}{{ m.full_name }}{% if not forloop.last %}, {% endif %}{% empty %}no managers yet{% endfor %}.</p>
-        </div>
-      {% endif %}
-      {% if user.is_administrator %}
-        <div class="card">
-          <div class="stat-label">Administration</div>
-          <p style="margin:.4rem 0 0"><a href="{% url 'accounts:user_list' %}">People</a> &middot;
-            <a href="{% url 'admin:index' %}">Django admin</a></p>
-          <p class="help">Deleted projects and tasks are restored in the Django admin.</p>
-        </div>
-      {% endif %}
-    </div>
+  {% if rows %}
+    {% include "dashboard/_attention.html" %}
   {% endif %}
 
-  {% if user.is_employee and rows %}
-    <p class="help" style="margin-top:1.5rem"><a href="{% url 'tasks:mine' %}">All my tasks across projects</a></p>
+  {% if not user.is_employee %}
+    {% if user.is_director %}
+      <p class="muted mt-3 mb-1">
+        {{ chain_size }} people report up to you, through
+        {% for m in team_managers %}{{ m.full_name }}{% if not forloop.last %}, {% endif %}{% empty %}no managers yet{% endfor %}.
+      </p>
+    {% endif %}
+
+    {% if workload %}{% include "dashboard/_workload.html" %}{% endif %}
+    {% if waiting_reasons %}{% include "dashboard/_waiting_reasons.html" %}{% endif %}
+    {% if unassigned %}{% include "dashboard/_unassigned.html" %}{% endif %}
+    {% if health %}{% include "dashboard/_admin.html" %}{% endif %}
   {% endif %}
 {% endblock %}

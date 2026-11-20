@@ -221,6 +221,11 @@ main:focus { outline: none; }
 .modal-head { align-items: center; margin-bottom: .75rem; }
 .modal-head button { padding: .2rem .6rem; font-size: 1.2rem; }
 
+/* ---- Dashboard -------------------------------------------------------- */
+a.stat-link { color: var(--fg); text-decoration: none; display: block; }
+a.stat-link:hover { border-color: var(--edge-strong); }
+.card.attn { border-left: 4px solid var(--err); }
+
 /* ---- Empty states, pagination, loading -------------------------------- */
 .empty { text-align: left; }
 .empty-title { font-weight: 650; margin: 0 0 .35rem; }

@@ -1,0 +1,37 @@
+{% comment %} Administrators: is everything answering, and what happened lately. {% endcomment %}
+<h2 class="mt-3">System</h2>
+<div class="grid">
+  {% for check in health %}
+    <div class="card{% if not check.ok %} attn{% endif %}">
+      <div class="stat-label">{{ check.name }}</div>
+      <p class="m-0 mt-1"><span class="pill {% if check.ok %}ok{% else %}warn{% endif %}">{% if check.ok %}OK{% else %}Down{% endif %}</span>
+        <span class="muted small">{{ check.detail }}</span></p>
+    </div>
+  {% endfor %}
+  <div class="card">
+    <div class="stat-label">Administration</div>
+    <p class="m-0 mt-1"><a href="{% url 'accounts:user_list' %}">People</a> &middot;
+      <a href="{% url 'admin:index' %}">Django admin</a></p>
+    <p class="help m-0">Deleted projects and tasks are restored in the Django admin.</p>
+  </div>
+</div>
+
+<h2 class="mt-3">Recent activity</h2>
+{% if recent_audit %}
+  <div class="table-scroll">
+    <table>
+      <tbody>
+        {% for e in recent_audit %}
+          <tr>
+            <td>{{ e.get_action_display }}<br><span class="muted small">{{ e.target_label|default:"—" }}</span></td>
+            <td class="muted">{{ e.actor_label|default:"system" }}</td>
+            <td class="muted right nowrap">{{ e.created_at|timesince }} ago</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="help">The full, filterable audit log arrives in Phase 10.</p>
+{% else %}
+  {% include "partials/_empty.html" with title="Nothing recorded yet." %}
+{% endif %}

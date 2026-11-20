@@ -1,0 +1,27 @@
+{% comment %} Team workload: who has capacity, who is stuck, who is late. {% endcomment %}
+<h2 class="mt-3">{% if user.is_director %}Your line's workload{% else %}Your team's workload{% endif %}</h2>
+<div class="table-scroll">
+  <table class="list">
+    <thead>
+      <tr>
+        <th>Person</th>
+        {% if user.is_director %}<th>Reports to</th>{% endif %}
+        <th>Allocated</th><th>In progress</th><th>Waiting</th><th>Overdue</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in workload %}
+        <tr>
+          <td>{{ row.person.full_name }}<br><span class="muted small">{{ row.person.get_role_display }}</span></td>
+          {% if user.is_director %}<td class="muted">{{ row.person.manager.full_name|default:"—" }}</td>{% endif %}
+          <td>{{ row.allocation }}%{% if row.allocation > 100 %} <span class="pill warn">Over</span>{% elif row.allocation == 0 %} <span class="pill ok">Free</span>{% endif %}</td>
+          <td>{{ row.in_progress }} / {{ row.limit }}</td>
+          <td>{% if row.waiting %}<span class="pill warn">{{ row.waiting }}</span>{% else %}0{% endif %}</td>
+          <td>{% if row.overdue %}<span class="pill warn">{{ row.overdue }}</span>{% else %}0{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="muted">Nobody reports to you yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

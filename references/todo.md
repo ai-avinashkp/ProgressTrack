@@ -351,12 +351,13 @@ See [architecture.md §2.2](architecture.md#22-modern-ui-no-node--how). Nothing 
 - [x] `base.html`: responsive shell, dark mode toggle, skip link, `hx-headers` CSRF token on `<body>`, `htmx-config` meta (no injected styles, no eval)
 - [x] `templates/partials/` convention for HTMX fragments (leading underscore)
 - [x] Component partials: toast (auto-dismiss, errors stay), modal (Esc / backdrop / focus return), empty state, pagination; buttons, cards, badges as CSS classes
-- [ ] Role-specific dashboards:
-  - [ ] Employee — my tasks, my recent updates, review feedback
-  - [ ] **Employee empty state** — this is every new employee's literal first screen and must not read as a broken app. "You're all set up. You'll see projects and tasks here once your manager assigns them," plus their verified email so they can confirm the right account. No placeholder cards, no sample data.
-  - [ ] Manager — review queue, team workload, overdue, project health
-  - [ ] **Manager: "unassigned employees" count/list** — surfaces new registrations so they don't sit invisible forever. Without this, open registration quietly fails ([architecture.md §6.1](architecture.md#61-registration-and-zero-default-access)).
-  - [ ] Admin — user management, audit log, system health
+- [x] Role-specific dashboards, below the project list on the home page (`apps/dashboard/services.py` — every figure narrowed by `visible_to()`, fixed query count regardless of team size, asserted):
+  - [x] Employee — in progress / waiting / overdue / ready for review / updates sent back, each linking to the filtered board. *Recent updates and review feedback fill in when Phases 6–7 create them.*
+  - [x] **Employee empty state** — "You're all set up. No projects yet." with their verified email; no placeholder cards, no sample data
+  - [x] Manager — review-queue count (never their own updates), team workload (allocation, in progress vs WIP limit, waiting, overdue), project health in the list (progress, waiting, overdue)
+  - [x] Director — the same across the whole line, plus **what work is waiting on**, counted by reason
+  - [x] **"Employees on no project" list** — oldest sign-ups first, for managers, directors, and admins ([architecture.md §6.1](architecture.md#61-registration-and-zero-default-access))
+  - [x] Admin — system health (Redis, task queue depth, database mode; never raises), recent audit activity, links to People and the Django admin. *Full audit-log viewer stays Phase 10.*
 - [ ] HTMX interactions: task list filter, inline status change, load-more, live review queue
 - [ ] Accessibility pass: focus states, keyboard nav, ARIA on modals/toasts, `prefers-reduced-motion`
 
