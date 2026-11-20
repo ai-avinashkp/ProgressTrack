@@ -50,6 +50,23 @@ document.addEventListener("alpine:init", function () {
       closeOnBackdrop: function (event) {
         if (event.target === this.$el.querySelector(".modal-backdrop")) this.close();
       },
+      /* Keep Tab inside the dialog while it is open (WAI-ARIA dialog pattern). */
+      trapFocus: function (event) {
+        if (!this.open || event.key !== "Tab") return;
+        var focusable = this.$refs.panel.querySelectorAll(
+          'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])'
+        );
+        if (!focusable.length) return;
+        var first = focusable[0];
+        var last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      },
     };
   });
 

@@ -20,7 +20,7 @@
     <button type="submit">Sign in</button>
   </form>
 
-  <p class="help" style="margin-top:1.5rem">
+  <p class="help mt-2">
     {% if show_resend %}
       <a href="{% url 'accounts:resend_verification' %}">Resend the verification email</a> &middot;
     {% endif %}

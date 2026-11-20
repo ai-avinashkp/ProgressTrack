@@ -4,11 +4,11 @@
 {% block crumbs %}{% endblock %}
 
 {% block content %}
-  <div class="spread" style="margin-bottom:.5rem">
+  <div class="spread mb-1">
     <div>
-      <h1 style="margin-bottom:.1rem">{{ project.name }}</h1>
+      <h1 class="mb-0">{{ project.name }}</h1>
       {% include "partials/_breadcrumbs.html" %}
-      <p class="sub" style="margin:0 0 1rem">
+      <p class="sub mt-0 mb-2">
         <code>{{ project.code }}</code>
         <span class="pill">{{ project.get_status_display }}</span>
         Owned by {{ project.owner.full_name }}
@@ -18,7 +18,7 @@
         {% endif %}
       </p>
     </div>
-    <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+    <div class="row">
       {% if can_assign %}<a class="btn" href="{% url 'projects:assign' project.pk %}">Add someone</a>{% endif %}
       {% if can_edit %}
         <a class="btn ghost" href="{% url 'projects:update' project.pk %}">Edit</a>
@@ -34,11 +34,11 @@
     </div>
   </div>
 
-  <div class="grid" style="margin-bottom:2rem">
+  <div class="grid mb-3">
     <div class="card">
       <div class="stat">{{ rollup.percent }}%</div>
       <div class="stat-label">Progress</div>
-      <div class="meter" style="margin-top:.5rem"><span style="width:{{ rollup.percent }}%"></span></div>
+      <progress class="meter" value="{{ rollup.percent }}" max="100" aria-label="{{ rollup.percent }}% complete">{{ rollup.percent }}%</progress>
     </div>
     <div class="card"><div class="stat">{{ rollup.open }}</div><div class="stat-label">Open tasks</div></div>
     <div class="card"><div class="stat">{{ rollup.done }}</div><div class="stat-label">Done</div></div>
@@ -46,10 +46,10 @@
     <div class="card"><div class="stat">{{ rollup.blocked }}</div><div class="stat-label">Waiting</div></div>
   </div>
 
-  <section id="tasks" style="margin-bottom:2.5rem">
-    <div class="spread" style="align-items:center;margin-bottom:.75rem">
-      <h2 style="margin:0">Tasks ({{ tasks|length }})</h2>
-      <div style="display:flex;gap:.5rem">
+  <section id="tasks" class="mb-3">
+    <div class="spread center mb-1">
+      <h2 class="m-0">Tasks ({{ tasks|length }})</h2>
+      <div class="row">
         {% if can_edit %}
           <a class="btn" href="{% url 'tasks:create' project.pk %}">New task</a>
           <a class="btn ghost" href="{% url 'projects:milestone_create' project.pk %}">Add milestone</a>
@@ -59,17 +59,17 @@
 
     {% if tasks %}
       <table class="list">
-        <thead><tr><th>Task</th><th>Status</th><th>Priority</th><th style="width:18%">Progress</th><th>Due</th></tr></thead>
+        <thead><tr><th>Task</th><th>Status</th><th>Priority</th><th class="w-progress">Progress</th><th>Due</th></tr></thead>
         <tbody>
           {% for t in tasks %}
             <tr>
               <td><a href="{% url 'tasks:detail' t.pk %}"><strong>{{ t.title }}</strong></a>
-                {% if t.milestone %}<br><span class="muted" style="font-size:.85rem">{{ t.milestone.name }}</span>{% endif %}</td>
+                {% if t.milestone %}<br><span class="muted small">{{ t.milestone.name }}</span>{% endif %}</td>
               <td><span class="pill{% if t.status == 'BLOCKED' %} warn{% endif %}">{{ t.get_status_display }}</span></td>
               <td class="muted">{{ t.get_priority_display }}</td>
               <td>
-                <div class="meter"><span style="width:{{ t.progress_percent }}%"></span></div>
-                <span class="muted" style="font-size:.85rem">{{ t.progress_percent }}%</span>
+                <progress class="meter" value="{{ t.progress_percent }}" max="100" aria-label="{{ t.progress_percent }}% complete">{{ t.progress_percent }}%</progress>
+                <span class="muted small">{{ t.progress_percent }}%</span>
               </td>
               <td class="muted">
                 {% if t.due_date %}{{ t.due_date|date:"d M Y" }}
@@ -81,7 +81,7 @@
         </tbody>
       </table>
     {% else %}
-      <div class="card"><p class="muted" style="margin:0">
+      <div class="card"><p class="muted m-0">
         {% if user.is_employee %}
           No tasks on this project are assigned to you. Being on a project doesn't
           show you its other work.
@@ -99,12 +99,12 @@
       to close, so it stays escaped.
     {% endcomment %}
     <h2>About</h2>
-    <div class="card" style="margin-bottom:2rem;white-space:pre-wrap">{{ project.description_md }}</div>
+    <div class="card mb-3 pre">{{ project.description_md }}</div>
   {% endif %}
 
   <h2>Team ({{ assignments|length }})</h2>
   {% if assignments %}
-    <table style="margin-bottom:2rem">
+    <table class="mb-3">
       <thead>
         <tr><th>Name</th><th>Role</th><th>Allocation</th><th>Since</th><th></th></tr>
       </thead>
@@ -115,7 +115,7 @@
             <td>{{ a.get_role_on_project_display }}</td>
             <td>{{ a.allocation_percent }}%</td>
             <td class="muted">{{ a.assigned_at|date:"d M Y" }}</td>
-            <td style="text-align:right">
+            <td class="right">
               {% if can_unassign %}
                 <form method="post" action="{% url 'projects:unassign' project.pk a.pk %}">
                   {% csrf_token %}
@@ -128,17 +128,17 @@
       </tbody>
     </table>
   {% else %}
-    <div class="alert" style="margin-bottom:2rem">
-      <p style="margin:0" class="muted">
+    <div class="alert mb-3">
+      <p class="muted m-0">
         Nobody is assigned yet. Until someone is, this project is invisible to every employee.
       </p>
     </div>
   {% endif %}
 
   {% if past_assignments %}
-    <details style="margin-bottom:2rem">
-      <summary class="muted" style="cursor:pointer">Previously on this project ({{ past_assignments|length }})</summary>
-      <table style="margin-top:.75rem">
+    <details class="mb-3">
+      <summary class="muted click">Previously on this project ({{ past_assignments|length }})</summary>
+      <table class="mt-1">
         <tbody>
           {% for a in past_assignments %}
             <tr>
@@ -151,14 +151,14 @@
     </details>
   {% endif %}
 
-  <div class="spread" style="align-items:center">
+  <div class="spread center">
     <h2>Source</h2>
     {% if can_manage_repos %}
       <a class="btn ghost" href="{% url 'projects:repository_add' project.pk %}">Link repository</a>
     {% endif %}
   </div>
   {% if repositories %}
-    <table style="margin-bottom:2rem">
+    <table class="mb-3">
       <tbody>
         {% for repo in repositories %}
           <tr>
@@ -168,7 +168,7 @@
               {% if repo.is_primary %}<span class="pill ok">Primary</span>{% endif %}
             </td>
             <td class="muted">{{ repo.get_provider_display }} &middot; <code>{{ repo.default_branch }}</code></td>
-            <td style="text-align:right">
+            <td class="right">
               {% if can_manage_repos %}
                 <form method="post" action="{% url 'projects:repository_delete' project.pk repo.pk %}">
                   {% csrf_token %}
@@ -181,7 +181,7 @@
       </tbody>
     </table>
   {% else %}
-    <p class="muted" style="margin-bottom:2rem">
+    <p class="muted mb-3">
       No repository linked. Tasks can still name a branch, but there's nothing to link it to yet.
     </p>
   {% endif %}

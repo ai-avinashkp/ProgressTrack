@@ -2,14 +2,14 @@
 {% block title %}{{ subtask.title }}{% endblock %}
 
 {% block content %}
-  <p class="muted" style="margin:0 0 .35rem;font-size:.88rem">
+  <p class="muted mt-0 mb-1 small">
     <a href="{% url 'tasks:detail' subtask.task.pk %}">{{ subtask.task.title }}</a>
   </p>
   <h1>{{ subtask.title }}</h1>
 
   {% if subtask.guidance_md %}
-    <div class="card" style="margin-bottom:1.5rem;white-space:pre-wrap">
-      <div class="stat-label" style="margin-bottom:.4rem">What to do</div>
+    <div class="card mb-2 pre">
+      <div class="stat-label mb-1">What to do</div>
       {{ subtask.guidance_md }}
     </div>
   {% endif %}

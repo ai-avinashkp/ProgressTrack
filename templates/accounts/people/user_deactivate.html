@@ -7,8 +7,8 @@
 
   {% if needs_successor %}
     <div class="alert">
-      <p style="margin:0 0 .4rem"><strong>Someone has to take over first.</strong></p>
-      <p style="margin:0" class="muted">
+      <p class="mt-0 mb-1"><strong>Someone has to take over first.</strong></p>
+      <p class="muted m-0">
         {{ target.full_name }} has {{ duties.reports|length }} direct report{{ duties.reports|length|pluralize }}
         and owns {{ duties.projects|length }} project{{ duties.projects|length|pluralize }}.
         They move to the person you choose, so nobody is left reporting to an empty seat.

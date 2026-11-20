@@ -12,7 +12,7 @@
             <td class="muted">{{ task.project.code }}</td>
             <td class="muted">{{ task.get_priority_display }}</td>
             <td>
-              <div class="meter"><span style="width:{{ task.progress_percent }}%"></span></div>
+              <progress class="meter" value="{{ task.progress_percent }}" max="100" aria-label="{{ task.progress_percent }}% complete">{{ task.progress_percent }}%</progress>
               <span class="muted small">{{ task.progress_percent }}%</span>
             </td>
             <td class="muted">

@@ -32,7 +32,9 @@
           hx-get="{% url 'tasks:mine' %}" hx-target="#board" hx-push-url="true"
           hx-trigger="input changed delay:300ms from:input[name=q], change"
           hx-indicator="#board">
-      {{ filters.q }}{{ filters.status }}{{ filters.priority }}
+      <label class="sr-only" for="{{ filters.q.id_for_label }}">Search tasks</label>{{ filters.q }}
+      <label class="sr-only" for="{{ filters.status.id_for_label }}">Status</label>{{ filters.status }}
+      <label class="sr-only" for="{{ filters.priority.id_for_label }}">Priority</label>{{ filters.priority }}
       <label class="check muted">{{ filters.overdue }} overdue</label>
       <label class="check muted">{{ filters.show_closed }} closed</label>
       <noscript><button class="btn ghost" type="submit">Filter</button></noscript>

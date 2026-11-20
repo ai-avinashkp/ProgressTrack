@@ -8,7 +8,7 @@ and it opens itself once the content lands. Without JS the button's href is a
 normal link to the full page, so nothing depends on this.
 {% endcomment %}
 <div id="{{ modal_id }}" class="modal" data-modal-root x-data="modal" x-show="open" x-cloak
-     @open-modal.window="show" @keydown.escape.window="close" @click="closeOnBackdrop"
+     @open-modal.window="show" @keydown.escape.window="close" @keydown="trapFocus" @click="closeOnBackdrop"
      role="dialog" aria-modal="true" aria-labelledby="{{ modal_id }}-title">
   <div class="modal-backdrop"></div>
   <div class="modal-panel card" x-ref="panel" tabindex="-1">

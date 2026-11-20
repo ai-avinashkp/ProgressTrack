@@ -225,3 +225,64 @@ class TestShell:
         body = client.get(reverse("dashboard:home")).content.decode()
 
         assert 'href="#main"' in body and 'id="main"' in body
+
+
+class TestCspReadyTemplates:
+    """Guards for the Phase 10 CSP (`'self'` only): no inline code or styling."""
+
+    @staticmethod
+    def _templates():
+        """Template sources with Django comments removed — prose may mention tags."""
+        import pathlib
+        import re
+
+        from django.conf import settings
+
+        root = pathlib.Path(settings.BASE_DIR) / "templates"
+        strip = re.compile(r"{%\s*comment\s*%}.*?{%\s*endcomment\s*%}|{#.*?#}", re.S)
+        return {
+            p.relative_to(root): strip.sub("", p.read_text(encoding="utf-8"))
+            for p in root.rglob("*.html")
+        }
+
+    def test_no_style_attributes(self):
+        import re
+
+        offenders = [
+            str(name)
+            for name, text in self._templates().items()
+            if re.search(r"<[^>]*\sstyle=\"", text)
+        ]
+
+        assert offenders == [], "use the utility classes in static/css/app.css instead"
+
+    def test_no_inline_scripts_or_style_blocks(self):
+        import re
+
+        offenders = [
+            str(name)
+            for name, text in self._templates().items()
+            if re.search(r"<script(?![^>]*\ssrc=)[^>]*>|<style[\s>]", text)
+        ]
+
+        assert offenders == []
+
+    def test_no_alpine_expressions_in_templates(self):
+        """The CSP build of Alpine runs named components only — x-data must name one."""
+        import re
+
+        bad = []
+        for name, text in self._templates().items():
+            for value in re.findall(r'x-data="([^"]*)"', text):
+                if not re.fullmatch(r"[A-Za-z]+", value):
+                    bad.append(f"{name}: x-data={value!r}")
+
+        assert bad == []
+
+    def test_search_fields_are_labelled(self, client, employee):
+        client.force_login(employee)
+        assign_to_task(employee, TaskFactory())
+
+        board = client.get(reverse("tasks:mine")).content.decode()
+
+        assert 'class="sr-only" for="id_q">Search tasks' in board

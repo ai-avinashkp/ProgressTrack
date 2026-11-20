@@ -10,8 +10,8 @@
 
   {% if not candidates %}
     <div class="alert">
-      <p style="margin:0 0 .5rem"><strong>Nobody on this project is available.</strong></p>
-      <p style="margin:0" class="muted">
+      <p class="mt-0 mb-1"><strong>Nobody on this project is available.</strong></p>
+      <p class="muted m-0">
         Either everyone on the team already holds this task, or the project has no members.
         <a href="{% url 'projects:assign' task.project.pk %}">Add someone to {{ task.project.code }}</a> first.
       </p>
@@ -24,8 +24,8 @@
       <a class="btn ghost" href="{% url 'tasks:detail' task.pk %}">Cancel</a>
     </form>
 
-    <h2 style="font-size:1rem;margin-top:2.5rem">Current workload</h2>
-    <p class="muted" style="font-size:.87rem;margin-top:0">
+    <h2 class="mt-3">Current workload</h2>
+    <p class="muted small mt-0">
       Tasks in progress, against a limit of {{ wip_limit }}.
     </p>
     <table>

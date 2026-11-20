@@ -11,7 +11,7 @@ with the original fields plus confirmed=1, so the view re-runs every check.
 
   {% if consequences %}
     <div class="alert{% if danger %} error{% endif %}">
-      <ul style="margin:0;padding-left:1.1rem">
+      <ul class="m-0 list-indent">
         {% for line in consequences %}<li>{{ line }}</li>{% endfor %}
       </ul>
     </div>
@@ -23,7 +23,7 @@ with the original fields plus confirmed=1, so the view re-runs every check.
       <input type="hidden" name="{{ name }}" value="{{ value }}">
     {% endfor %}
     <input type="hidden" name="{{ confirm_field }}" value="1">
-    <button type="submit"{% if danger %} style="background:var(--err)"{% endif %}>{{ action_label }}</button>
+    <button type="submit"{% if danger %} class="danger-solid"{% endif %}>{{ action_label }}</button>
     <a class="btn ghost" href="{{ cancel_url }}">Cancel</a>
   </form>
 {% endblock %}

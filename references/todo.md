@@ -363,9 +363,12 @@ See [architecture.md §2.2](architecture.md#22-modern-ui-no-node--how). Nothing 
   - [x] Inline status change: the task page's "Change status" loads the form into a dialog; its submit is an ordinary POST, so validation and the Done/Cancelled confirmation behave exactly as on the full page
   - [x] People list: 25 per page with "Load more", filters preserved
   - [ ] Live review queue → **Phase 7/8**: needs the review screen (7) and live delivery over SSE (8)
-- [ ] Accessibility pass: focus states, keyboard nav, ARIA on modals/toasts, `prefers-reduced-motion`
+- [x] Accessibility pass: visible focus rings, skip link, dialog (role, label, Esc, backdrop, focus trap, focus returned), toasts in a polite live region (errors don't auto-dismiss), labelled search fields, native `<progress>` bars announced as "N% complete", breadcrumbs with `aria-current`, `prefers-reduced-motion`
+- [x] **CSP-ready templates**: every `style=""` replaced by utility classes (progress bars became `<progress>`), no inline `<script>`/`<style>`, Alpine `x-data` names components only — all three asserted by tests so they cannot creep back
 
-**Done when:** the app is usable and looks intentional, and `node`/`npm` appear nowhere in the repo or run commands.
+**Done when:** ✅ the app is usable and looks intentional, and `node`/`npm` appear nowhere in the
+repo or run commands. 614 tests; every page renders for every role on the dev data with a fixed
+query count (home 7–17, task page ≤ 18). Live review queue moves to Phases 7/8.
 
 ---
 

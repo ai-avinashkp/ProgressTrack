@@ -4,11 +4,11 @@
 {% block crumbs %}{% endblock %}
 
 {% block content %}
-  <div class="spread" style="margin-bottom:1.25rem">
+  <div class="spread mb-2">
     <div>
-      <h1 style="margin-bottom:.1rem">{{ task.title }}</h1>
+      <h1 class="mb-0">{{ task.title }}</h1>
       {% include "partials/_breadcrumbs.html" %}
-      <p class="sub" style="margin:0">
+      <p class="sub m-0">
         {% if task.milestone %}<span class="muted">{{ task.milestone.name }} &middot;</span>{% endif %}
         <span class="pill">{{ task.get_status_display }}</span>
         <span class="pill">{{ task.get_priority_display }}</span>
@@ -19,7 +19,7 @@
         {% if task.estimated_hours %} &middot; est. {{ task.estimated_hours }}h{% endif %}
       </p>
     </div>
-    <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+    <div class="row">
       {% if transitions %}
         {# A link without JS; with HTMX it loads the form into the dialog below, which then opens. #}
         <a class="btn" href="{% url 'tasks:status' task.pk %}"
@@ -40,9 +40,9 @@
   {% if task.status == "BLOCKED" %}
     <div class="alert error">
       {% if current_block %}
-        <p style="margin:0 0 .3rem"><strong>Waiting on something: {{ current_block.get_reason_display }}</strong></p>
-        <p style="margin:0">{{ current_block.note }}</p>
-        <p class="muted" style="margin:.35rem 0 0;font-size:.87rem">
+        <p class="mt-0 mb-1"><strong>Waiting on something: {{ current_block.get_reason_display }}</strong></p>
+        <p class="m-0">{{ current_block.note }}</p>
+        <p class="muted mt-1 mb-0 small">
           Raised by {{ current_block.raised_by.full_name }} {{ current_block.raised_at|timesince }} ago
         </p>
       {% else %}
@@ -60,20 +60,20 @@
     </div>
   {% endif %}
 
-  <div class="grid" style="margin-bottom:2rem">
+  <div class="grid mb-3">
     <div class="card">
       <div class="stat">{{ task.progress_percent }}%</div>
       <div class="stat-label">
         {% if subtasks %}Counted from subtasks{% else %}Progress{% endif %}
       </div>
-      <div class="meter" style="margin-top:.5rem"><span style="width:{{ task.progress_percent }}%"></span></div>
+      <progress class="meter" value="{{ task.progress_percent }}" max="100" aria-label="{{ task.progress_percent }}% complete">{{ task.progress_percent }}%</progress>
     </div>
     <div class="card"><div class="stat">{{ assignments|length }}</div><div class="stat-label">Assigned to</div></div>
     <div class="card"><div class="stat">{{ updates|length }}</div><div class="stat-label">Updates</div></div>
   </div>
 
   {% if links.repo %}
-    <div class="card" style="margin-bottom:2rem">
+    <div class="card mb-3">
       <div class="spread">
         <div>
           <div class="stat-label">Source</div>
@@ -92,7 +92,7 @@
       </div>
       {% if links.branch %}
         {% comment %} rel=noopener noreferrer on every derived link (architecture.md §5.7). {% endcomment %}
-        <p style="margin:.75rem 0 0;display:flex;gap:1rem;flex-wrap:wrap;font-size:.9rem">
+        <p class="mt-1 row small">
           <a href="{{ links.branch }}" target="_blank" rel="noopener noreferrer">View branch</a>
           {% if links.compare %}
             <a href="{{ links.compare }}" target="_blank" rel="noopener noreferrer">Compare vs {{ links.repo.default_branch }}</a>
@@ -106,7 +106,7 @@
   {% endif %}
 
   <div class="spread">
-    <h2 style="font-size:1.1rem">
+    <h2>
       Checklist
       {% if subtasks %}<span class="muted">({{ task.progress_percent }}% done)</span>{% endif %}
     </h2>
@@ -116,53 +116,53 @@
   </div>
 
   {% if subtasks %}
-    <div style="margin-bottom:2rem">
+    <div class="mb-3">
       {% for subtask in subtasks %}
-        <div class="card" style="margin-bottom:.6rem{% if subtask.is_done %};opacity:.72{% endif %}">
+        <div class="card mb-1{% if subtask.is_done %} faded{% endif %}">
           <div class="spread">
-            <div style="display:flex;gap:.7rem;align-items:flex-start;flex:1">
+            <div class="row-top grow">
               {% if can_work_subtasks %}
-                <form method="post" action="{% url 'tasks:subtask_toggle' subtask.pk %}" style="margin-top:.15rem">
+                <form method="post" action="{% url 'tasks:subtask_toggle' subtask.pk %}" class="mt-0">
                   {% csrf_token %}
                   <button type="submit" title="{% if subtask.is_done %}Reopen{% else %}Mark done{% endif %}"
-                          style="background:none;border:0;cursor:pointer;font-size:1.15rem;padding:0;color:inherit">
+                          class="bare lg">
                     {% if subtask.is_done %}&#9745;{% else %}&#9744;{% endif %}
                   </button>
                 </form>
               {% else %}
-                <span style="font-size:1.15rem">{% if subtask.is_done %}&#9745;{% else %}&#9744;{% endif %}</span>
+                <span class="lg">{% if subtask.is_done %}&#9745;{% else %}&#9744;{% endif %}</span>
               {% endif %}
 
-              <div style="flex:1">
-                <strong {% if subtask.is_done %}style="text-decoration:line-through"{% endif %}>{{ subtask.title }}</strong>
+              <div class="grow">
+                <strong{% if subtask.is_done %} class="strike"{% endif %}>{{ subtask.title }}</strong>
                 <span class="pill">{{ subtask.get_status_display }}</span>
 
                 {% if subtask.guidance_md %}
-                  <div class="muted" style="margin-top:.45rem;font-size:.89rem;white-space:pre-wrap;border-left:2px solid var(--line);padding-left:.7rem">
-                    <strong style="font-size:.76rem;text-transform:uppercase;letter-spacing:.04em">What to do</strong><br>
+                  <div class="muted quote">
+                    <strong class="stat-label">What to do</strong><br>
                     {{ subtask.guidance_md }}
                   </div>
                 {% endif %}
 
                 {% if subtask.completion_md %}
-                  <div style="margin-top:.55rem;font-size:.89rem;white-space:pre-wrap;border-left:2px solid var(--accent);padding-left:.7rem">
-                    <strong style="font-size:.76rem;text-transform:uppercase;letter-spacing:.04em">What was done</strong><br>
+                  <div class="quote quote-accent">
+                    <strong class="stat-label">What was done</strong><br>
                     {{ subtask.completion_md }}
                     {% if subtask.completed_by %}
-                      <div class="muted" style="margin-top:.3rem;font-size:.82rem">
+                      <div class="muted mt-1 small">
                         {{ subtask.completed_by.full_name }} &middot; {{ subtask.completed_at|date:"d M Y, H:i" }}
                       </div>
                     {% endif %}
                   </div>
                 {% elif can_work_subtasks %}
-                  <div class="muted" style="margin-top:.45rem;font-size:.85rem">
+                  <div class="muted mt-1 small">
                     Not written up yet &mdash; ticking the box will ask what you did.
                   </div>
                 {% endif %}
               </div>
             </div>
 
-            <div style="display:flex;gap:.4rem;flex-wrap:wrap">
+            <div class="row">
               {% if can_work_subtasks %}
                 <a class="btn ghost" href="{% url 'tasks:subtask_complete' subtask.pk %}">
                   {% if subtask.completion_md %}Edit notes{% else %}Write up{% endif %}
@@ -181,7 +181,7 @@
       {% endfor %}
     </div>
   {% else %}
-    <p class="muted" style="margin-bottom:2rem">
+    <p class="muted mb-3">
       No subtasks yet.
       {% if can_manage_subtasks %}
         Break the work down and progress will be counted from what's finished,
@@ -194,18 +194,18 @@
 
   {% if task.description_md %}
     {% comment %} Escaped until the Phase 6 markdown-it-py -> nh3 pipeline exists. {% endcomment %}
-    <div class="card" style="margin-bottom:2rem;white-space:pre-wrap">{{ task.description_md }}</div>
+    <div class="card mb-3 pre">{{ task.description_md }}</div>
   {% endif %}
 
-  <h2 style="font-size:1.1rem">Assigned to</h2>
+  <h2>Assigned to</h2>
   {% if assignments %}
-    <table style="margin-bottom:2rem">
+    <table class="mb-3">
       <tbody>
         {% for a in assignments %}
           <tr>
             <td>{{ a.employee.full_name }}<br><span class="muted">{{ a.employee.email }}</span></td>
             <td class="muted">since {{ a.assigned_at|date:"d M Y" }}<br>by {{ a.assigned_by.full_name }}</td>
-            <td style="text-align:right">
+            <td class="right">
               {% if can_assign %}
                 <form method="post" action="{% url 'tasks:unassign' task.pk a.pk %}">
                   {% csrf_token %}
@@ -218,15 +218,15 @@
       </tbody>
     </table>
   {% else %}
-    <p class="muted" style="margin-bottom:2rem">
+    <p class="muted mb-3">
       Nobody holds this task yet. Until someone does, it is invisible to every employee.
     </p>
   {% endif %}
 
   {% if past_assignments %}
-    <details style="margin-bottom:2rem">
-      <summary class="muted" style="cursor:pointer">Previously held by ({{ past_assignments|length }})</summary>
-      <table style="margin-top:.75rem">
+    <details class="mb-3">
+      <summary class="muted click">Previously held by ({{ past_assignments|length }})</summary>
+      <table class="mt-1">
         <tbody>
           {% for a in past_assignments %}
             <tr>
@@ -240,9 +240,9 @@
   {% endif %}
 
   {% if past_blocks %}
-    <details style="margin-bottom:2rem">
-      <summary class="muted" style="cursor:pointer">Past waits ({{ past_blocks|length }})</summary>
-      <table style="margin-top:.75rem">
+    <details class="mb-3">
+      <summary class="muted click">Past waits ({{ past_blocks|length }})</summary>
+      <table class="mt-1">
         <tbody>
           {% for b in past_blocks %}
             <tr>
@@ -256,7 +256,7 @@
     </details>
   {% endif %}
 
-  <h2 style="font-size:1.1rem">Updates</h2>
+  <h2>Updates</h2>
   {% if updates %}
     <table>
       <tbody>

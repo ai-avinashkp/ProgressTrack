@@ -10,8 +10,8 @@
 
   {% if not candidates %}
     <div class="alert">
-      <p style="margin:0 0 .5rem"><strong>Nobody is available to add.</strong></p>
-      <p style="margin:0" class="muted">
+      <p class="mt-0 mb-1"><strong>Nobody is available to add.</strong></p>
+      <p class="muted m-0">
         Everyone verified is already on this project, or no one has registered and
         verified their email yet.
       </p>
@@ -24,8 +24,8 @@
       <a class="btn ghost" href="{% url 'projects:detail' project.pk %}">Cancel</a>
     </form>
 
-    <h2 style="font-size:1rem;margin-top:2.5rem">Current capacity</h2>
-    <p class="muted" style="font-size:.87rem;margin-top:0">
+    <h2 class="mt-3">Current capacity</h2>
+    <p class="muted small mt-0">
       Live allocation across every project. Adding someone past 100% needs an
       explicit override and a reason.
     </p>
