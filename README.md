@@ -88,7 +88,7 @@ I deliberately left out and why, is in [references/todo.md](references/todo.md).
 | 3–4b | Projects, tasks, subtasks, assignment checks, repository links | ✅ |
 | 4c | Director role, people management, offboarding, confirmations | ✅ |
 | 5 | UI: dashboards, HTMX interactions, accessibility | ✅ |
-| 6 | Task updates — Markdown ✅, writing updates, screenshots, editor | 🚧 |
+| 6 | Task updates — Markdown editor, drafts, screenshots with checked uploads | ✅ |
 | 7 | Review workflow | ⏳ |
 | 8 | Celery jobs, notifications, live updates (SSE) | ⏳ |
 | 9–10 | Reporting, hardening, production settings | ⏳ |
