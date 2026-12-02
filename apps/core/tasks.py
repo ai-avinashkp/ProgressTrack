@@ -12,8 +12,9 @@ import smtplib
 
 from celery import shared_task
 from django.conf import settings
-from django.core.cache import cache
 from django.core.mail import send_mail
+
+from apps.core.safecache import cache
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +45,8 @@ def send_email(self, subject, body, recipient):
     job is redelivered after the send but before the ack.
     """
     key = _sent_key(subject, body, recipient)
-    if not cache.add(key, 1, SENT_MEMORY_SECONDS):
+    # False = already sent. None = cache unavailable: send (a rare duplicate beats a lost email).
+    if cache.add(key, 1, SENT_MEMORY_SECONDS) is False:
         logger.info("Skipping duplicate email to %s: %s", recipient, subject)
         return False
     try:

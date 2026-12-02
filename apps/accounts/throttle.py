@@ -16,12 +16,14 @@ Design points:
   later failures only increment. Simple, and a lockout always ends on time.
 - **Success clears the email counter, not the IP counter.** Otherwise one
   valid account would let an attacker reset their IP budget at will.
+- **Redis down: fails open** (apps/core/ratelimit.py) — logged, and sign-in still works.
 """
 
 import hashlib
 
 from django.conf import settings
-from django.core.cache import cache
+
+from apps.core import ratelimit
 
 
 def email_fingerprint(email):
@@ -39,22 +41,16 @@ def _ip_key(ip):
 
 
 def _bump(key):
-    window = settings.LOGIN_FAILURE_WINDOW_SECONDS
-    cache.add(key, 0, timeout=window)
-    try:
-        return cache.incr(key)
-    except ValueError:  # expired between add() and incr()
-        cache.set(key, 1, timeout=window)
-        return 1
+    return ratelimit.hit(key, settings.LOGIN_FAILURE_WINDOW_SECONDS)
 
 
 def is_email_locked(email):
-    return (cache.get(_email_key(email)) or 0) >= settings.LOGIN_FAILURE_LIMIT
+    return ratelimit.count(_email_key(email)) >= settings.LOGIN_FAILURE_LIMIT
 
 
 def is_locked(email, ip):
     limit = settings.LOGIN_FAILURE_LIMIT
-    return is_email_locked(email) or (cache.get(_ip_key(ip)) or 0) >= limit
+    return is_email_locked(email) or ratelimit.count(_ip_key(ip)) >= limit
 
 
 def record_failure(email, ip):
@@ -66,15 +62,15 @@ def record_failure(email, ip):
 
 
 def record_success(email):
-    cache.delete(_email_key(email))
+    ratelimit.clear(_email_key(email))
 
 
 def unlock(email=None, ip=None):
     """Clear counters early — for an administrator helping a locked-out user."""
     if email:
-        cache.delete(_email_key(email))
+        ratelimit.clear(_email_key(email))
     if ip:
-        cache.delete(_ip_key(ip))
+        ratelimit.clear(_ip_key(ip))
 
 
 def window_minutes():

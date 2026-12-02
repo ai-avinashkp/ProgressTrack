@@ -10,13 +10,14 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from celery import shared_task
 from django.conf import settings
-from django.core.cache import cache
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils.timezone import now
 
 from apps.accounts.models import Role, User
 from apps.core import policy
+from apps.core.queue import enqueue
+from apps.core.safecache import cache
 from apps.core.tasks import send_email
 from apps.projects.models import Project
 from apps.reviews.models import ReviewDecision, UpdateReview
@@ -169,14 +170,17 @@ def daily_digest():
         if local_now.hour != settings.DIGEST_HOUR:
             continue
         marker = f"digest:{user.pk}:{local_now.date().isoformat()}"
-        if not cache.add(marker, 1, 2 * 24 * 60 * 60):
+        if cache.add(marker, 1, 2 * 24 * 60 * 60) is False:  # None (no cache) still sends
             continue
         context = _digest_for(user, local_now)
         if context is None:
             continue
         body = render_to_string("notifications/digest.txt", context)
-        send_email.delay(
-            f"ProgressTrack: your summary for {context['day']:%a %d %b}", body, user.email
+        enqueue(
+            send_email,
+            f"ProgressTrack: your summary for {context['day']:%a %d %b}",
+            body,
+            user.email,
         )
         sent += 1
     return sent

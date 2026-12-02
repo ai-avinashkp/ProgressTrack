@@ -186,8 +186,10 @@ tests/        pytest suite
 
 ## Notes
 
-- **Redis must be running before you sign in** — sessions are cached there. If sign-in fails for no
-  obvious reason, check `systemctl status redis-server`.
+- **If Redis goes down, the site keeps working, more slowly.** Sessions fall back to the database,
+  rate limits stop counting (and say so in the log), and background jobs run inside the request
+  instead of on the worker. Live updates pause until it's back. `systemctl status redis-server`
+  if the logs start saying "carrying on without it".
 - On WSL, keep the repository on the Linux side (`~/...`), not under `/mnt/c`; it's several times
   faster and file watching works.
 - SQLite runs in WAL mode with a busy timeout, because the web process and the worker both write.

@@ -16,10 +16,11 @@ Submission rules, and where each lives:
 """
 
 from django.conf import settings
-from django.core.cache import cache
 from django.db import IntegrityError, transaction
 
+from apps.core import ratelimit
 from apps.core.models import AuditAction, record_audit
+from apps.core.queue import enqueue
 
 from .models import TaskUpdate, UpdateStatus
 
@@ -31,17 +32,12 @@ def _rate_key(task, author):
 
 
 def submissions_left(task, author):
-    used = cache.get(_rate_key(task, author)) or 0
+    used = ratelimit.count(_rate_key(task, author))
     return max(0, settings.MAX_UPDATES_PER_TASK_PER_HOUR - used)
 
 
 def _count_submission(task, author):
-    key = _rate_key(task, author)
-    cache.add(key, 0, timeout=RATE_WINDOW_SECONDS)
-    try:
-        cache.incr(key)
-    except ValueError:  # expired between add() and incr()
-        cache.set(key, 1, timeout=RATE_WINDOW_SECONDS)
+    ratelimit.hit(_rate_key(task, author), RATE_WINDOW_SECONDS)
 
 
 def last_approved_progress(task):
@@ -128,7 +124,7 @@ def submit(update, actor, request=None):
     from apps.notifications.services import queue_changed
     from apps.notifications.tasks import notify_reviewers
 
-    transaction.on_commit(lambda: notify_reviewers.delay(str(update.pk)))
+    transaction.on_commit(lambda: enqueue(notify_reviewers, str(update.pk)))
     transaction.on_commit(lambda: queue_changed(update))
     return update
 

@@ -2,6 +2,7 @@
 
 import logging
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model, login, logout, update_session_auth_hash
 from django.shortcuts import redirect, render
@@ -9,6 +10,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
+from apps.core import ratelimit
 from apps.core.models import AuditAction, record_audit
 
 from . import throttle
@@ -25,6 +27,37 @@ from .services import client_ip, send_password_reset_email, send_verification_em
 User = get_user_model()
 logger = logging.getLogger("security")
 
+HOUR = 60 * 60
+
+
+def _remote_ip(request):
+    # REMOTE_ADDR, not client_ip(): X-Forwarded-For is client-supplied (see login).
+    return request.META.get("REMOTE_ADDR") or "unknown"
+
+
+def _may_send_account_email(request, email):
+    """Password-reset and verification mail: limited per address and per IP, so
+    the form can't be used to flood someone's inbox or our mail server. Both
+    counters move on every request, existing account or not, and the visitor
+    sees the same page either way — nothing here reveals whether an account exists."""
+    by_address = ratelimit.allow(
+        f"account-mail:email:{throttle.email_fingerprint(email)}",
+        settings.ACCOUNT_EMAILS_PER_ADDRESS_PER_HOUR,
+        HOUR,
+    )
+    by_ip = ratelimit.allow(
+        f"account-mail:ip:{_remote_ip(request)}", settings.ACCOUNT_EMAILS_PER_IP_PER_HOUR, HOUR
+    )
+    if not (by_address and by_ip):
+        logger.warning(
+            "Account email limit reached (address=%s, ip=%s) from %s",
+            not by_address,
+            not by_ip,
+            _remote_ip(request),
+        )
+        return False
+    return True
+
 
 @require_http_methods(["GET", "POST"])
 @never_cache
@@ -35,6 +68,14 @@ def register(request):
     form = RegistrationForm(request.POST or None)
 
     if request.method == "POST" and form.is_valid():
+        if not ratelimit.allow(
+            f"register:ip:{_remote_ip(request)}", settings.REGISTRATIONS_PER_IP_PER_HOUR, HOUR
+        ):
+            logger.warning("Registration limit reached from %s", _remote_ip(request))
+            form.add_error(
+                None, "Too many new accounts from your network in the last hour. Try again later."
+            )
+            return render(request, "accounts/register.html", {"form": form}, status=429)
         user = form.save()
         send_verification_email(user, request)
         logger.info("Registration: user %s created from %s", user.pk, client_ip(request))
@@ -76,7 +117,8 @@ def resend_verification(request):
     if request.method == "POST" and form.is_valid():
         email = form.cleaned_data["email"]
         user = User.objects.filter(email__iexact=email, email_verified_at__isnull=True).first()
-        if user is not None:
+        allowed = _may_send_account_email(request, email)
+        if user is not None and allowed:
             send_verification_email(user, request)
         else:
             logger.info("Verification resend requested for a non-pending address")
@@ -177,7 +219,8 @@ def password_reset_request(request):
     if request.method == "POST" and form.is_valid():
         email = form.cleaned_data["email"]
         user = User.objects.filter(email__iexact=email).first()
-        if user is not None:
+        allowed = _may_send_account_email(request, email)
+        if user is not None and allowed:
             send_password_reset_email(user, request)
         else:
             logger.info("Password reset requested for unknown address from %s", client_ip(request))

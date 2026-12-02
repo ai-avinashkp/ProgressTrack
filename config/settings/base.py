@@ -179,6 +179,14 @@ CELERY_TASK_REJECT_ON_WORKER_LOST = True
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 CELERY_TASK_TIME_LIMIT = 300
 CELERY_TASK_SOFT_TIME_LIMIT = 240
+# If the broker is down, give up quickly; apps/core/queue.py then runs the job inline.
+CELERY_BROKER_CONNECTION_TIMEOUT = 2
+CELERY_TASK_PUBLISH_RETRY_POLICY = {
+    "max_retries": 1,
+    "interval_start": 0,
+    "interval_step": 0.5,
+    "interval_max": 0.5,
+}
 
 # Beat. Every job is idempotent, so a run repeated after a restart is harmless.
 # Times are UTC (CELERY_TIMEZONE); the digest runs hourly and picks recipients
@@ -215,7 +223,9 @@ CACHES = {
     }
 }
 
-SESSION_ENGINE = "django.contrib.sessions.backends.cached_db"
+# cached_db, but a dead or full Redis degrades to database-only sessions instead
+# of 500s (apps/core/sessions.py).
+SESSION_ENGINE = "apps.core.sessions"
 
 # Live delivery over SSE (architecture.md §5.5.1). The stream needs an ASGI
 # server (uvicorn); under runserver the page polls every 60 s instead.
@@ -254,6 +264,13 @@ EMAIL_VERIFICATION_TOKEN_HOURS = 24
 PASSWORD_RESET_TOKEN_HOURS = 1
 LOGIN_FAILURE_LIMIT = 5
 LOGIN_FAILURE_WINDOW_SECONDS = 15 * 60
+
+# Abuse limits on anonymous endpoints (apps/core/ratelimit.py; fail open if Redis is down).
+#: New accounts per client IP per hour.
+REGISTRATIONS_PER_IP_PER_HOUR = env.int("REGISTRATIONS_PER_IP_PER_HOUR", default=5)
+#: Password-reset and verification emails per address per hour, and per IP per hour.
+ACCOUNT_EMAILS_PER_ADDRESS_PER_HOUR = 3
+ACCOUNT_EMAILS_PER_IP_PER_HOUR = 10
 
 # Scheduled jobs (CELERY_BEAT_SCHEDULE).
 #: Days without an update on an in-progress task before its holder is reminded.

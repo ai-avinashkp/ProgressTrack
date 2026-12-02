@@ -12,6 +12,7 @@ from django.template.loader import render_to_string
 from django.utils.timezone import now
 
 from apps.core import policy
+from apps.core.queue import enqueue
 from apps.core.tasks import send_email
 
 from .live import event_id_for, publish
@@ -45,7 +46,7 @@ def notify(recipient, verb, target, *, message, link, actor=None, dedupe_key="")
         "notifications/email.txt",
         {"notification": notification, "url": f"{settings.SITE_URL}{link}"},
     )
-    send_email.delay(f"ProgressTrack: {notification.message}", body, recipient.email)
+    enqueue(send_email, f"ProgressTrack: {notification.message}", body, recipient.email)
     notification.emailed_at = now()
     notification.save(update_fields=["emailed_at"])
 

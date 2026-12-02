@@ -11,6 +11,7 @@ from django.utils.timezone import now
 
 from apps.accounts.models import Role, User
 from apps.core.models import AuditAction, record_audit
+from apps.core.queue import enqueue
 
 from .models import (
     CLOSED_STATUSES,
@@ -135,7 +136,7 @@ def assign_task(task, employee, assigned_by, request=None, override_reason=""):
 
     from apps.notifications.tasks import notify_assignee
 
-    transaction.on_commit(lambda: notify_assignee.delay(str(assignment.pk)))
+    transaction.on_commit(lambda: enqueue(notify_assignee, str(assignment.pk)))
     return assignment
 
 

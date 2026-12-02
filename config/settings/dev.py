@@ -1,4 +1,4 @@
-"""Local development. The default â see .claude/settings.json."""
+"""Local development. The default — see .claude/settings.json."""
 
 from .base import *
 from .base import INSTALLED_APPS, MIDDLEWARE, env
@@ -22,7 +22,7 @@ DEBUG_TOOLBAR_CONFIG = {
 }
 
 # Escape hatch for working without a worker running: tasks execute inline.
-# Off by default â the point of dev is to exercise the real broker.
+# Off by default — the point of dev is to exercise the real broker.
 if env.bool("CELERY_EAGER", default=False):
     CELERY_TASK_ALWAYS_EAGER = True
     CELERY_TASK_EAGER_PROPAGATES = True

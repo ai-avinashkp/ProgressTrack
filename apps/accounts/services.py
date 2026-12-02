@@ -15,6 +15,7 @@ from django.urls import reverse
 from django.utils.timezone import now
 
 from apps.core.models import AuditAction, record_audit
+from apps.core.queue import enqueue
 from apps.core.tasks import send_email
 
 from .models import EmailVerificationToken, PasswordResetToken, Profile, Role, User
@@ -55,7 +56,7 @@ def _send(subject, template, context, recipient):
     quoted-printable.
     """
     body = render_to_string(template, context)
-    send_email.delay(subject, body, recipient)
+    enqueue(send_email, subject, body, recipient)
 
 
 def send_verification_email(user, request=None):

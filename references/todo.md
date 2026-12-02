@@ -434,7 +434,7 @@ covered server-side only — no browser test harness yet (Phase 10).
 Redis can be wired earlier for caching; the worker lands here.
 
 - [x] Native `redis-server` healthy (`redis-cli ping` → `PONG`); logical DBs 0=broker, 1=results, 2=cache
-- [ ] Note the `noeviction` policy (`/etc/redis/redis.conf.d/epp.conf`): the cache errors rather than evicting once the 256mb cap is hit. Handle cache-set failures gracefully, or raise the cap.
+- [x] **Step 5** — `noeviction` and Redis outages handled: `apps/core/safecache.py` (`FailSoftCache`: failed read = miss, failed write = skipped, logged once a minute), `apps/core/sessions.py` (cached_db over it, so sign-in survives Redis being down; stock cached_db raises on create), `apps/core/queue.py` (`enqueue` runs a job inline when the broker refuses it; publish timeouts bounded). Checked for real against an unreachable Redis: sign-in 302 in 0.21 s
 - [x] `config/celery.py` — app, autodiscovery, `acks_late` + `reject_on_worker_lost`, prefetch 1, time limits
 - [x] `CELERY_TASK_ALWAYS_EAGER = True` in `settings/test.py`; `CELERY_EAGER=True` in `.env` runs jobs inline in dev
 - [x] Django cache + sessions on Redis db 2
@@ -447,10 +447,10 @@ Redis can be wired earlier for caching; the worker lands here.
 - [x] **Step 2** — `Notification` model (one row per person per event — unique constraint, so a rerun is a no-op; partial index for the unread count), bell + unread badge in the header, notifications page (paginated, mark all read), opening one is a POST that marks it read and redirects to a server-written local link, whose page runs its own policy. `policy.can_view_notification`: recipient only, admins included
 - [x] **Step 4 — Live delivery over SSE** ([architecture.md §5.5.1](architecture.md#551-live-delivery--server-sent-events-decided-2026-11-20), "As built"): `/events/` is a small ASGI app routed ahead of Django (as a Django view every stream held its own thread — 1,001 threads for 1,000 streams), Django session auth at connect, one Redis pattern subscription per process, write-then-publish (`on_commit`), `Last-Event-ID` catch-up, 25 s heartbeat, streams re-authenticated every 30 min, immediate cleanup on disconnect, 60 s poll fallback (`/events/poll/`, and 204 under runserver). Bell badge, toast per notification, review queue refetches on `queue` events. No HTMX SSE extension — plain `EventSource` in `static/js/live.js`. **Load-tested**: 5,000 idle streams in one process at ~21 KB each, 21 threads, 1 Redis connection, one publish to all 5,000 in 215 ms
 - [x] **Step 2** — Email fan-out: each new notification is emailed once (`emailed_at`) through `send_email`; links use `SITE_URL`
-- [ ] Redis rate-limit counters wired into login / registration / reset / update submission
-- [ ] Tests: eager-mode side effects; run each task twice to prove idempotency
+- [x] **Step 5** — One fixed-window counter (`apps/core/ratelimit.py`, fails open) behind sign-in lockout, update submissions, and the new limits: sign-ups per IP per hour (429), password-reset + verification emails per address and per IP per hour (same page either way, unknown addresses count too, so the limit leaks nothing)
+- [x] Tests: eager-mode side effects; each job run twice to prove idempotency (`test_background`, `test_notifications`, `test_scheduled`), live delivery (`test_live`), outages and limits (`test_resilience`)
 
-**Done when:** worker + beat run alongside `runserver`, and submitting an update produces a thumbnail plus a terminal-printed notification email.
+**Done when:** ✅ worker + beat run alongside the web server, submitting an update produces a thumbnail plus a terminal-printed notification email, the bell updates live — and losing Redis slows the site down instead of taking it offline.
 
 ---
 

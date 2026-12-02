@@ -21,6 +21,7 @@ from django.db.models import Exists, OuterRef, Q
 from django.utils.timezone import now
 
 from apps.core.models import AuditAction, record_audit
+from apps.core.queue import enqueue
 from apps.tasks.models import CLOSED_STATUSES, TaskStatus, TaskUpdate, UpdateStatus
 from apps.tasks.services import change_status
 
@@ -126,6 +127,6 @@ def decide(update, reviewer, decision, comment_md="", request=None):
     from apps.notifications.services import queue_changed
     from apps.notifications.tasks import notify_author
 
-    transaction.on_commit(lambda: notify_author.delay(str(review.pk)))
+    transaction.on_commit(lambda: enqueue(notify_author, str(review.pk)))
     transaction.on_commit(lambda: queue_changed(fresh))
     return review, moved_to_review
