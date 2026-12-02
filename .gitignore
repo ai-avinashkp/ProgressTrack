@@ -43,3 +43,5 @@ htmlcov/
 Thumbs.db
 desktop.ini
 CLAUDE.md
+# Test uploads (tests use a temporary MEDIA_ROOT; this is a safety net)
+/tests/_media/

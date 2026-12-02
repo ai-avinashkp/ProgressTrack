@@ -386,22 +386,23 @@ The centerpiece feature.
 - [ ] Vendor **EasyMDE** (JS + CSS) into `static/vendor/`; `<textarea>` fallback when JS is off
 - [ ] Editor: live preview, toolbar, fullscreen, HTMX autosave-as-draft every 30s
 - [ ] Drag-and-drop screenshot zone (Alpine) with client-side preview, reorder, caption, remove
-- [ ] Upload validation: allowlist MIME, **magic-byte sniff** (do not trust `Content-Type`), ≤5 MB, ≤4096×4096, `Pillow.verify()`
-- [ ] Per-update dedupe on SHA-256 checksum
-- [ ] Upload path `media/screenshots/<project_code>/<task_id>/<yyyy>/<mm>/<uuid>.<ext>`
-- [ ] **Permission-checked media serving view** — do NOT serve `MEDIA_URL` directly; unguarded URLs make every screenshot public
+- [x] Upload validation (`apps/tasks/screenshots.py`): size checked first, **magic-byte sniff** (browser `Content-Type` and extension ignored), `Pillow.verify()` + format must match the sniff, ≤5 MB, ≤4096×4096, decompression bombs refused
+- [x] **EXIF/GPS stripped at upload** — re-encoded from pixels, orientation applied first (pulled forward from Phase 8; thumbnails stay in Phase 8)
+- [x] Per-update (and per-subtask) dedupe on SHA-256 of the original bytes
+- [x] Upload path `media/screenshots/<project_code>/<task_id>/<yyyy>/<mm>/<uuid>.<ext>` — the uploader's filename is never used
+- [x] **Permission-checked serving view** (`tasks:screenshot`): visibility follows the parent update/subtask (draft screenshots private), `Cache-Control: private`, sandboxing CSP. The dev-only `static(MEDIA_URL)` route was removed, so dev behaves like production
 - [x] **Submission checks (§7)** — run only on submit; drafts save freely (`apps/tasks/updates.py`, `UpdateForm`)
   - [x] author actively assigned to the task
   - [x] task not `CANCELLED` (also re-checked for a draft started before a cancellation)
   - [x] `body_md` non-empty after stripping to text (`plain_text`)
   - [x] `progress_percent` ≥ last approved (regression needs `is_regression` + explanation). On tasks with subtasks progress is counted, not asked
-  - [ ] ≤ `MAX_SCREENSHOTS_PER_UPDATE` (default 10)
-  - [ ] `progress_percent == 100` requires ≥1 screenshot
+  - [x] ≤ `MAX_SCREENSHOTS_PER_UPDATE` (default 10) — at attach time and again at submit
+  - [x] `progress_percent == 100` requires ≥1 screenshot
   - [x] Redis rate limit per task per hour (`MAX_UPDATES_PER_TASK_PER_HOUR`, default 4)
 - [x] Submitted updates are append-only — no edit or discard path after `SUBMITTED`; submitting goes through the confirmation step
 - [x] **Drafts are private to their author** — administrators included — in both `can_view_update` and `visible_to()`. One open draft per person per task (partial unique constraint); "Write an update" reopens it. Fixed: the task page listed `task.updates` unnarrowed
 - [x] Update timeline on the task detail page: author, work date, submitted time, hours, progress delta, regression reason, blockers, rendered Markdown; update permalink page
-- [ ] Screenshot lightbox → step 3
+- [x] Screenshot gallery + lightbox (Alpine `lightbox`; plain links without JS) on the timeline, the compose page, and the subtask write-up page; attach/remove (remove confirmed, drafts and workable subtasks only)
 - [ ] Tests: XSS corpus against the sanitizer; EXE-bytes-named-`.png` rejected; oversized rejected; each submission check
 
 **Done when:** an employee can write a Markdown update with screenshots, and the XSS corpus test passes clean.

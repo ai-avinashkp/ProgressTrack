@@ -264,6 +264,20 @@ main:focus { outline: none; }
 .prose ul.contains-task-list { list-style: none; padding-left: .2rem; }
 .prose .task-list-item-checkbox { margin-right: .4rem; }
 
+/* ---- Screenshots ------------------------------------------------------ */
+.gallery { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+           margin: .75rem 0; }
+.shot { margin: 0; }
+.shot img { display: block; width: 100%; height: 7rem; object-fit: cover; border-radius: 10px;
+            border: 1px solid var(--edge); background: var(--raised);
+            box-shadow: 3px 3px 8px var(--shade), -3px -3px 8px var(--glow); }
+.shot figcaption { margin-top: .3rem; }
+.lightbox { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center;
+            align-content: center; gap: .5rem; padding: 1.5rem; background: rgba(10, 12, 16, .85);
+            color: #f2f4f8; cursor: zoom-out; }
+.lightbox img { max-width: 100%; max-height: 85vh; border-radius: 8px; }
+.attach input[type=file] { flex: 1; min-width: 12rem; }
+
 /* ---- Dashboard -------------------------------------------------------- */
 a.stat-link { color: var(--fg); text-decoration: none; display: block; }
 a.stat-link:hover { border-color: var(--edge-strong); }

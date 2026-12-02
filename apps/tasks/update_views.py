@@ -5,6 +5,7 @@ is fetched with a bare get(). Submitting is permanent (hard rule 3), so it goes
 through the confirmation step like any other one-way action.
 """
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
@@ -85,6 +86,8 @@ def _compose(request, task, update):
             "update": update,
             "floor": last_approved_progress(task),
             "can_submit": policy.can_create_update(request.user, task),
+            "max_shots": settings.MAX_SCREENSHOTS_PER_UPDATE,
+            "max_mb": settings.MAX_SCREENSHOT_BYTES // (1024 * 1024),
         },
     )
 

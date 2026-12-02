@@ -1,0 +1,31 @@
+{% comment %}
+A screenshot gallery with a lightbox (component "lightbox" in static/js/components.js).
+
+    {% include "tasks/_screenshots.html" with shots=update.screenshots.all removable=True %}
+
+Every image URL is tasks:screenshot — the permission-checked view. Without JS
+each thumbnail is a plain link that opens the full image.
+{% endcomment %}
+{% if shots %}
+  <div class="gallery" x-data="lightbox">
+    {% for shot in shots %}
+      <figure class="shot">
+        <a href="{% url 'tasks:screenshot' shot.pk %}" @click="show" data-caption="{{ shot.caption }}">
+          <img src="{% url 'tasks:screenshot' shot.pk %}" alt="{{ shot.caption|default:'Screenshot' }}"
+               loading="lazy" width="{{ shot.width|default_if_none:'' }}" height="{{ shot.height|default_if_none:'' }}">
+        </a>
+        {% if shot.caption %}<figcaption class="small muted">{{ shot.caption }}</figcaption>{% endif %}
+        {% if removable %}
+          <form method="post" action="{% url 'tasks:screenshot_remove' shot.pk %}">
+            {% csrf_token %}<button type="submit" class="linkbtn small">Remove</button>
+          </form>
+        {% endif %}
+      </figure>
+    {% endfor %}
+    <div class="lightbox" x-show="open" x-cloak @click="hide" @keydown.escape.window="hide"
+         role="dialog" aria-modal="true" aria-label="Screenshot">
+      <img :src="src" :alt="caption">
+      <p class="small" x-text="caption"></p>
+    </div>
+  </div>
+{% endif %}

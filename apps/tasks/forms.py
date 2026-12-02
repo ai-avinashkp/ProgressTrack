@@ -355,6 +355,24 @@ class UpdateForm(forms.ModelForm):
             if regression and progress is not None and progress >= self.floor:
                 cleaned["is_regression"] = False  # not actually backwards; drop the flag
 
+        # Rules 5 and 6 — evidence. Screenshots attach to a saved draft, so a
+        # brand-new update has none yet.
+        shots = 0 if self.instance._state.adding else self.instance.screenshots.count()
+        if shots > settings.MAX_SCREENSHOTS_PER_UPDATE:
+            raise ValidationError(
+                f"An update can carry at most {settings.MAX_SCREENSHOTS_PER_UPDATE} screenshots."
+            )
+        progress = (
+            self.task.progress_percent
+            if self.task.has_subtasks
+            else cleaned.get("progress_percent")
+        )
+        if progress == 100 and shots == 0:
+            raise ValidationError(
+                "Reporting 100% needs at least one screenshot as evidence. Save this as a "
+                "draft, attach a screenshot, then submit."
+            )
+
         # Rule 7 — a flood of submissions is noise, not progress.
         if submissions_left(self.task, self.author) <= 0:
             raise ValidationError(

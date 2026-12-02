@@ -4,7 +4,6 @@ App URLconfs are wired in as each phase lands (see references/todo.md).
 """
 
 from django.conf import settings
-from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
 
@@ -19,8 +18,7 @@ urlpatterns = [
 handler403 = "apps.core.views.permission_denied"
 
 if settings.DEBUG:
-    # Dev-only convenience. Production serves uploads through a policy-checked
-    # view instead — an unguarded MEDIA_URL makes every screenshot public to
-    # anyone with the URL (references/architecture.md §8).
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+    # No static(MEDIA_URL) route, even in development: uploads are evidence and
+    # are served only by tasks:screenshot, which checks the policy first. Dev
+    # behaving like production is the point (references/architecture.md §8).
     urlpatterns += [path("__debug__/", include("debug_toolbar.urls"))]

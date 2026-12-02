@@ -397,6 +397,40 @@ def can_delete_update(user, update):
     return can_edit_update(user, update)
 
 
+# ---------------------------------------------------------------------------
+# Screenshots — evidence inherits the visibility and editability of its parent
+# ---------------------------------------------------------------------------
+
+
+def can_view_screenshot(user, shot):
+    """Exactly whoever may see the update or subtask it belongs to.
+
+    This is what makes screenshots non-public: the file is only ever served
+    through a view that asks this, never from a bare media URL.
+    """
+    if shot is None:
+        return False
+    if shot.update_id:
+        return can_view_update(user, shot.update)
+    return can_view_subtask(user, shot.subtask)
+
+
+def can_attach_screenshot(user, update=None, subtask=None):
+    """To a draft update you are writing, or a subtask you are working."""
+    if update is not None:
+        return can_edit_update(user, update)
+    return can_work_subtask(user, subtask)
+
+
+def can_remove_screenshot(user, shot):
+    """Only while the parent is still changeable — never from a submitted update."""
+    if shot is None:
+        return False
+    if shot.update_id:
+        return can_edit_update(user, shot.update)
+    return can_work_subtask(user, shot.subtask)
+
+
 def can_review_update(user, update):
     """§7, review rules 1-3."""
     if not (_active(user) and user.has_perm("tasks.review_update")):

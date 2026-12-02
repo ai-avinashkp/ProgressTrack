@@ -70,6 +70,26 @@ document.addEventListener("alpine:init", function () {
     };
   });
 
+  /* Screenshot lightbox. Thumbnails are ordinary links to the full image (so
+     it works without JS); with JS a click shows it over the page instead. */
+  Alpine.data("lightbox", function () {
+    return {
+      open: false,
+      src: "",
+      caption: "",
+      show: function (event) {
+        var link = event.currentTarget;
+        event.preventDefault();
+        this.src = link.getAttribute("href");
+        this.caption = link.getAttribute("data-caption") || "";
+        this.open = true;
+      },
+      hide: function () {
+        this.open = false;
+      },
+    };
+  });
+
   /* The button that opens a modal: dispatches open-modal with the target id
      once HTMX has swapped the content in (or straight away if it has none). */
   Alpine.data("modalTrigger", function () {

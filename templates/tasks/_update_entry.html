@@ -26,6 +26,7 @@ come only from apps/core/markdown.py — hard rule 6.
   {% if update.is_regression %}
     <div class="quote mt-1"><span class="stat-label">Why it went backwards</span><br>{{ update.regression_reason }}</div>
   {% endif %}
+  {% include "tasks/_screenshots.html" with shots=update.screenshots.all removable=False %}
   {% if update.blockers_html %}
     <div class="quote quote-warn mt-1">
       <span class="stat-label">In the way</span>

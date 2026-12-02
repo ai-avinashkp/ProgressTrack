@@ -6,6 +6,7 @@ Everything goes through `@policy_required` or `visible_to()`.
 
 import logging
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError
@@ -423,7 +424,15 @@ def subtask_complete(request, pk):
         )
         return redirect("tasks:detail", pk=subtask.task.pk)
 
-    return render(request, "tasks/subtask_complete.html", {"form": form, "subtask": subtask})
+    return render(
+        request,
+        "tasks/subtask_complete.html",
+        {
+            "form": form,
+            "subtask": subtask,
+            "max_mb": settings.MAX_SCREENSHOT_BYTES // (1024 * 1024),
+        },
+    )
 
 
 @login_required

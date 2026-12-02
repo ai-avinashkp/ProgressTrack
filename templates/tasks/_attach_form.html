@@ -1,0 +1,12 @@
+{% comment %} Attach a screenshot. `action` is the attach URL; checks run server-side. {% endcomment %}
+<form method="post" action="{{ action }}" enctype="multipart/form-data" class="card mt-1 attach">
+  {% csrf_token %}
+  <div class="row">
+    <label class="sr-only" for="shot-image">Screenshot</label>
+    <input id="shot-image" type="file" name="image" accept="image/png,image/jpeg,image/webp" required>
+    <label class="sr-only" for="shot-caption">Caption</label>
+    <input id="shot-caption" type="text" name="caption" maxlength="255" placeholder="Caption (optional)">
+    <button type="submit" class="ghost">Attach</button>
+  </div>
+  <p class="help mb-0">PNG, JPEG, or WebP; up to {{ max_mb }} MB. Location and camera details are stripped.</p>
+</form>
