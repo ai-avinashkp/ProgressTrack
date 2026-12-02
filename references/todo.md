@@ -456,7 +456,7 @@ Redis can be wired earlier for caching; the worker lands here.
 
 ## Phase 9 — Reporting & polish
 
-- [ ] Project progress rollup (weighted by task estimates), cached in Redis
+- [x] **Step 1** — Project progress weighted by task estimates (`apps/projects/progress.py`): an unestimated task weighs as the average estimate, no estimates = plain mean, DONE = 100, CANCELLED left out. SQL for project lists (one query), Python for a loaded project; a randomized test holds them equal. The project page says how many tasks were estimated. **Not cached, on purpose**: progress is counted over the tasks the *viewer* may see, so one shared per-project figure would be wrong for employees, and the query is 5 ms for 200 projects × 50 tasks — invalidation risk for no gain. (`rebuild_project_stats` dropped with it.)
 - [ ] Employee productivity view — hours logged, updates posted, approval rate
 - [ ] Team workload view — active tasks and allocation per employee
 - [ ] Overdue / blocked / stale-employee reports

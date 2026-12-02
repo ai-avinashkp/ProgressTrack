@@ -224,6 +224,8 @@ def project_rollup(project, tasks):
     """
     from apps.tasks.models import CLOSED_STATUSES, TaskStatus
 
+    from .progress import weighted_percent
+
     total = len(tasks)
     done = sum(1 for t in tasks if t.status == TaskStatus.DONE)
     open_tasks = [t for t in tasks if t.status not in CLOSED_STATUSES]
@@ -234,8 +236,6 @@ def project_rollup(project, tasks):
         "open": len(open_tasks),
         "overdue": sum(1 for t in open_tasks if t.is_overdue),
         "blocked": sum(1 for t in tasks if t.status == TaskStatus.BLOCKED),
-        # Mean of per-task progress. Weighting by estimate is a Phase 9 concern —
-        # most tasks have no estimate yet, and a weighted mean over mostly-null
-        # data reads as precision that isn't there.
-        "percent": round(sum(t.progress_percent for t in tasks) / total) if total else 0,
+        # percent, estimated, counted: weighted by estimate (apps/projects/progress.py).
+        **weighted_percent(tasks),
     }

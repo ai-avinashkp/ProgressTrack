@@ -7,7 +7,7 @@ both. The full Phase 5 dashboard (review queue, workload) builds on it.
 """
 
 from django.contrib.auth.decorators import login_required
-from django.db.models import Avg, Count, Q
+from django.db.models import Count, Q
 from django.shortcuts import render
 from django.views.decorators.http import require_http_methods
 
@@ -17,6 +17,7 @@ from apps.core import policy
 from apps.core.htmx import is_htmx
 from apps.projects.forms import AssignmentSearchForm
 from apps.projects.models import Project, ProjectAssignment
+from apps.projects.progress import weighted_percent_by_project
 from apps.tasks.models import CLOSED_STATUSES, Task, TaskStatus
 
 from . import services as dashboard
@@ -30,16 +31,15 @@ def _task_stats(user, projects):
     a task once per assignee.
     """
     visible_ids = Task.objects.visible_to(user).filter(project__in=projects).values("pk")
-    rows = (
-        Task.objects.filter(pk__in=visible_ids)
-        .values("project_id")
-        .annotate(
-            progress=Avg("progress_percent"),
-            open=Count("pk", filter=~Q(status__in=CLOSED_STATUSES)),
-            waiting=Count("pk", filter=Q(status=TaskStatus.BLOCKED)),
-        )
+    visible = Task.objects.filter(pk__in=visible_ids)
+    rows = visible.values("project_id").annotate(
+        open=Count("pk", filter=~Q(status__in=CLOSED_STATUSES)),
+        waiting=Count("pk", filter=Q(status=TaskStatus.BLOCKED)),
     )
-    return {row["project_id"]: row for row in rows}
+    stats = {row["project_id"]: row for row in rows}
+    for project_id, progress in weighted_percent_by_project(visible).items():
+        stats.setdefault(project_id, {})["progress"] = progress["percent"]
+    return stats
 
 
 @login_required
@@ -60,7 +60,7 @@ def home(request):
     rows = [
         {
             "project": p,
-            "progress": round(stats.get(p.pk, {}).get("progress") or 0),
+            "progress": stats.get(p.pk, {}).get("progress", 0),
             "open": stats.get(p.pk, {}).get("open", 0),
             "waiting": stats.get(p.pk, {}).get("waiting", 0),
         }

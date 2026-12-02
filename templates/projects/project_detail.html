@@ -39,6 +39,11 @@
       <div class="stat">{{ rollup.percent }}%</div>
       <div class="stat-label">Progress</div>
       <progress class="meter" value="{{ rollup.percent }}" max="100" aria-label="{{ rollup.percent }}% complete">{{ rollup.percent }}%</progress>
+      {% if rollup.estimated %}
+        <p class="help m-0">Weighted by estimate: {{ rollup.estimated }} of {{ rollup.counted }} task{{ rollup.counted|pluralize }} estimated.</p>
+      {% elif rollup.counted %}
+        <p class="help m-0">No estimates yet, so every task counts equally.</p>
+      {% endif %}
     </div>
     <div class="card"><div class="stat">{{ rollup.open }}</div><div class="stat-label">Open tasks</div></div>
     <div class="card"><div class="stat">{{ rollup.done }}</div><div class="stat-label">Done</div></div>
