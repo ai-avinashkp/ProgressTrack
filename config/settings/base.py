@@ -205,6 +205,10 @@ MAX_ACTIVE_TASKS_PER_EMPLOYEE = env.int("MAX_ACTIVE_TASKS_PER_EMPLOYEE", default
 MAX_SCREENSHOTS_PER_UPDATE = env.int("MAX_SCREENSHOTS_PER_UPDATE", default=10)
 MAX_SCREENSHOT_BYTES = env.int("MAX_SCREENSHOT_BYTES", default=5 * 1024 * 1024)
 MAX_SCREENSHOT_DIMENSION = env.int("MAX_SCREENSHOT_DIMENSION", default=4096)
+#: Submitted updates per person per task per hour (§7, submission rule 7).
+MAX_UPDATES_PER_TASK_PER_HOUR = env.int("MAX_UPDATES_PER_TASK_PER_HOUR", default=4)
+#: Hours one update may claim — a day's work, not a week's.
+MAX_HOURS_PER_UPDATE = 24
 ALLOWED_SCREENSHOT_TYPES = ["image/png", "image/jpeg", "image/webp"]
 
 EMAIL_VERIFICATION_TOKEN_HOURS = 24

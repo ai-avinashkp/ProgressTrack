@@ -472,19 +472,25 @@ class TaskUpdateQuerySet(SoftDeleteQuerySet):
         if not user.is_authenticated:
             return self.none()
 
+        # Someone else's draft is never visible — to anyone, administrators
+        # included (policy.can_view_update). It joins the record on submission.
+        published = self.exclude(Q(status=UpdateStatus.DRAFT) & ~Q(author=user))
+
         if user.is_superuser or user.has_perm("tasks.view_all_updates"):
-            return self
+            return published
 
         if user.role == Role.DIRECTOR:
             scope = {user.pk, *user.reporting_chain_ids()}
-            return self.filter(Q(task__project__owner_id__in=scope) | Q(author=user)).distinct()
+            return published.filter(
+                Q(task__project__owner_id__in=scope) | Q(author=user)
+            ).distinct()
 
         if user.role == Role.MANAGER:
-            return self.filter(Q(task__project__owner=user) | Q(author=user)).distinct()
+            return published.filter(Q(task__project__owner=user) | Q(author=user)).distinct()
 
         # Employees see updates on tasks assigned to them, plus anything they
         # wrote (which survives being unassigned from the task afterwards).
-        return self.filter(
+        return published.filter(
             Q(author=user)
             | Q(task__assignments__employee=user, task__assignments__unassigned_at__isnull=True)
         ).distinct()
@@ -542,6 +548,15 @@ class TaskUpdate(MarkdownFieldsMixin, UUIDModel, TimeStampedModel, SoftDeleteMod
 
     class Meta:
         ordering = ["-created_at"]
+        constraints = [
+            # One open draft per person per task: "Write update" reopens it
+            # rather than scattering half-finished drafts.
+            models.UniqueConstraint(
+                fields=["task", "author"],
+                condition=Q(status="DRAFT", deleted_at__isnull=True),
+                name="one_draft_per_author_per_task",
+            ),
+        ]
         permissions = [
             ("review_update", "Can approve or request changes on an update"),
             ("view_all_updates", "Can view every update"),

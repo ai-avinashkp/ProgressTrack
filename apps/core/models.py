@@ -152,6 +152,8 @@ class AuditAction(models.TextChoices):
     SUBTASK_COMPLETED = "SUBTASK_COMPLETED", "Subtask completed"
     SUBTASK_REOPENED = "SUBTASK_REOPENED", "Subtask reopened"
     SUBTASK_UPDATED = "SUBTASK_UPDATED", "Subtask notes updated"
+    UPDATE_SUBMITTED = "UPDATE_SUBMITTED", "Update submitted"
+    UPDATE_DRAFT_DISCARDED = "UPDATE_DRAFT_DISCARDED", "Draft update discarded"
     UPDATE_REVIEWED = "UPDATE_REVIEWED", "Update reviewed"
     LIMIT_OVERRIDDEN = "LIMIT_OVERRIDDEN", "Assignment limit overridden"
     PERMISSION_DENIED = "PERMISSION_DENIED", "Permission denied"

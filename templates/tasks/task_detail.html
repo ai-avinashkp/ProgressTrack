@@ -256,25 +256,29 @@
     </details>
   {% endif %}
 
-  <h2>Updates</h2>
-  {% if updates %}
-    <table>
-      <tbody>
-        {% for update in updates %}
-          <tr>
-            <td>{{ update.author.full_name }}</td>
-            <td><span class="pill">{{ update.get_status_display }}</span></td>
-            <td class="muted">{{ update.progress_percent }}% &middot; {{ update.hours_spent }}h</td>
-            <td class="muted">{{ update.created_at|date:"d M Y" }}</td>
-          </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  {% else %}
-    <p class="muted">
-      No updates yet. Writing them &mdash; Markdown plus screenshots &mdash; arrives in Phase 6.
-    </p>
-  {% endif %}
+  <section id="updates">
+    <div class="spread center mb-1">
+      <h2 class="m-0">Updates</h2>
+      {% if my_draft %}
+        <a class="btn" href="{% url 'tasks:update_edit' my_draft.pk %}">Continue your draft</a>
+      {% elif can_write_update %}
+        <a class="btn" href="{% url 'tasks:update_create' task.pk %}">Write an update</a>
+      {% endif %}
+    </div>
+    {% if my_draft %}
+      <p class="help mt-0">You have an unsubmitted draft (saved {{ my_draft.updated_at|timesince }} ago). Only you can see it.</p>
+    {% endif %}
+
+    {% for entry in updates %}
+      {% include "tasks/_update_entry.html" with update=entry.update delta=entry.delta %}
+    {% empty %}
+      {% if can_write_update %}
+        {% include "partials/_empty.html" with title="No updates yet." body="Say what you did and how. Your manager reviews each update; once submitted it can't be changed." %}
+      {% else %}
+        {% include "partials/_empty.html" with title="No updates yet." body="Updates appear here once the person holding this task submits one." %}
+      {% endif %}
+    {% endfor %}
+  </section>
 
   {% if transitions %}
     {% include "partials/_modal.html" with modal_id="status-modal" modal_title="Change status" %}

@@ -361,6 +361,10 @@ def can_create_update(user, task):
 def can_view_update(user, update):
     if not _active(user) or update is None:
         return False
+    # A draft is the author's notebook, not yet part of the record — private to
+    # them, administrators included. It becomes visible the moment it is submitted.
+    if update.status == UpdateStatus.DRAFT:
+        return update.author_id == user.pk
     if is_administrator(user) or user.has_perm("tasks.view_all_updates"):
         return True
     if update.author_id == user.pk:
@@ -380,6 +384,17 @@ def can_edit_update(user, update):
     if not _active(user) or update is None:
         return False
     return update.author_id == user.pk and update.status == UpdateStatus.DRAFT
+
+
+def can_submit_update(user, update):
+    """Hand a draft in. Its author must still hold the task, and it must still
+    accept updates — a draft started before a cancellation cannot be submitted."""
+    return can_edit_update(user, update) and can_create_update(user, update.task)
+
+
+def can_delete_update(user, update):
+    """Discard a draft. Submitted updates are never deleted by anyone here."""
+    return can_edit_update(user, update)
 
 
 def can_review_update(user, update):

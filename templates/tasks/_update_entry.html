@@ -1,0 +1,35 @@
+{% comment %}
+One update in a timeline or on its own page. Expects `update` and optionally
+`delta` (progress change since the previous update). body_html / blockers_html
+come only from apps/core/markdown.py — hard rule 6.
+{% endcomment %}
+<article class="card mb-2 update">
+  <div class="spread center mb-1">
+    <div>
+      <strong>{{ update.author.full_name }}</strong>
+      <span class="pill{% if update.status == 'CHANGES_REQUESTED' %} warn{% elif update.status == 'APPROVED' %} ok{% endif %}">{{ update.get_status_display }}</span>
+    </div>
+    <span class="muted small nowrap">
+      {% if update.work_date %}work on {{ update.work_date|date:"d M Y" }} &middot; {% endif %}
+      {% if update.submitted_at %}submitted {{ update.submitted_at|date:"d M Y, H:i" }}{% endif %}
+    </span>
+  </div>
+  <p class="muted small mt-0 mb-1">
+    {{ update.progress_percent }}%
+    {% if delta is not None %}
+      ({% if delta > 0 %}+{% endif %}{{ delta }})
+    {% endif %}
+    &middot; {{ update.hours_spent }}h
+    {% if update.is_regression %}<span class="pill warn">Went backwards</span>{% endif %}
+  </p>
+  <div class="prose">{{ update.body_html|safe }}</div>
+  {% if update.is_regression %}
+    <div class="quote mt-1"><span class="stat-label">Why it went backwards</span><br>{{ update.regression_reason }}</div>
+  {% endif %}
+  {% if update.blockers_html %}
+    <div class="quote quote-warn mt-1">
+      <span class="stat-label">In the way</span>
+      <div class="prose">{{ update.blockers_html|safe }}</div>
+    </div>
+  {% endif %}
+</article>

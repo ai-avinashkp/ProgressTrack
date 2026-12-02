@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}{% if update %}Your draft{% else %}Write an update{% endif %} &middot; {{ task.title }}{% endblock %}
+
+{% block content %}
+  <h1>{% if update %}Your draft update{% else %}Write an update{% endif %}</h1>
+  <p class="sub">
+    On “{{ task.title }}”. Only you can see a draft. Once you submit it, it goes to your manager
+    and can't be changed &mdash; a correction is a new update.
+  </p>
+
+  {% if task.has_subtasks %}
+    <div class="alert">
+      Progress is counted from this task's subtasks: it's <strong>{{ task.progress_percent }}%</strong>
+      right now, and that is what this update will report.
+    </div>
+  {% endif %}
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% include "partials/_form.html" %}
+    <div class="row">
+      {# The button pressed is the intent: drafts save freely, submitting runs every check. #}
+      <button type="submit" name="intent" value="submit"{% if not can_submit %} disabled{% endif %}>Submit for review</button>
+      <button type="submit" name="intent" value="draft" class="ghost">Save draft</button>
+      <a class="btn ghost" href="{% url 'tasks:detail' task.pk %}">Cancel</a>
+    </div>
+    {% if not can_submit %}
+      <p class="help">This task no longer accepts updates, so this draft can't be submitted.</p>
+    {% endif %}
+  </form>
+
+  {% if update %}
+    <form method="post" action="{% url 'tasks:update_discard' update.pk %}" class="mt-2">
+      {% csrf_token %}
+      <button type="submit" class="danger">Discard draft</button>
+    </form>
+  {% endif %}
+
+  <p class="help mt-2">Screenshots attach here in the next step of this phase.</p>
+{% endblock %}

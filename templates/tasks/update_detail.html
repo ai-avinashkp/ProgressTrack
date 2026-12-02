@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Update on {{ task.title }}{% endblock %}
+
+{% block content %}
+  <h1>Update on “{{ task.title }}”</h1>
+  {% include "tasks/_update_entry.html" with update=update delta=None %}
+  {% if can_edit %}
+    <a class="btn" href="{% url 'tasks:update_edit' update.pk %}">Keep writing</a>
+  {% endif %}
+{% endblock %}

@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from . import update_views, views
 
 app_name = "tasks"
 
@@ -21,4 +21,9 @@ urlpatterns = [
     path("subtasks/<uuid:pk>/done/", views.subtask_complete, name="subtask_complete"),
     path("subtasks/<uuid:pk>/toggle/", views.subtask_toggle, name="subtask_toggle"),
     path("subtasks/<uuid:pk>/delete/", views.subtask_delete, name="subtask_delete"),
+    # Updates
+    path("<uuid:pk>/updates/new/", update_views.update_create, name="update_create"),
+    path("updates/<uuid:pk>/", update_views.update_detail, name="update_detail"),
+    path("updates/<uuid:pk>/edit/", update_views.update_edit, name="update_edit"),
+    path("updates/<uuid:pk>/discard/", update_views.update_discard, name="update_discard"),
 ]

@@ -53,6 +53,7 @@ from .services import (
     unassign_task,
     wip_limit,
 )
+from .updates import open_draft, timeline
 
 logger = logging.getLogger("security")
 
@@ -121,7 +122,11 @@ def task_detail(request, task):
             "can_delete": policy.can_delete_task(request.user, task),
             "transitions": sorted(allowed_transitions_for(task, request.user)),
             "needs_estimate": needs_estimate(task),
-            "updates": task.updates.select_related("author").order_by("-created_at")[:10],
+            # Narrowed like every other list: never task.updates directly, which
+            # would include other people's private drafts.
+            "updates": timeline(request.user, task),
+            "my_draft": open_draft(task, request.user),
+            "can_write_update": policy.can_create_update(request.user, task),
             "subtasks": task.subtasks.select_related("completed_by", "created_by"),
             "can_manage_subtasks": policy.can_manage_subtasks(request.user, task),
             "can_work_subtasks": any(

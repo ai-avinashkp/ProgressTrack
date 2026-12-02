@@ -218,6 +218,8 @@ label.check { display: flex; gap: .35rem; align-items: center; font-weight: 400;
 .quote { margin-top: .5rem; font-size: .89rem; white-space: pre-wrap; padding-left: .7rem;
          border-left: 2px solid var(--line); }
 .quote-accent { border-left-color: var(--accent); }
+.quote-warn { border-left-color: var(--err); }
+button:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }
 button.bare, .bare { background: none; border: 0; box-shadow: none; padding: 0; color: inherit;
                      cursor: pointer; }
 button.danger-solid { background: var(--err); color: var(--accent-fg); }

@@ -6,10 +6,13 @@ they hit and by how much.
 """
 
 from django import forms
+from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.utils.timezone import now
 
 from apps.accounts.models import User
 from apps.core import policy
+from apps.core.markdown import plain_text
 from apps.projects.models import Milestone
 from apps.projects.repos import validate_branch_name
 
@@ -22,6 +25,7 @@ from .models import (
     SubtaskStatus,
     Task,
     TaskStatus,
+    TaskUpdate,
 )
 from .services import (
     active_task_count,
@@ -30,6 +34,7 @@ from .services import (
     needs_estimate,
     wip_limit,
 )
+from .updates import last_approved_progress, submissions_left
 
 
 class TaskForm(forms.ModelForm):
@@ -242,6 +247,121 @@ class TaskStatusForm(forms.Form):
                 f"{TaskStatus(status).label}."
             )
         return status
+
+
+class UpdateForm(forms.ModelForm):
+    """Write a task update. One form for drafting and submitting.
+
+    The submit button carries `intent=submit`; only then do the submission
+    checks run — a half-written draft should save without arguing. Fields the
+    client must never set (`body_html`, `status`, `author`, `task`) are simply
+    not on the form.
+    """
+
+    INTENT_DRAFT, INTENT_SUBMIT = "draft", "submit"
+
+    class Meta:
+        model = TaskUpdate
+        fields = [
+            "body_md",
+            "blockers_md",
+            "work_date",
+            "hours_spent",
+            "progress_percent",
+            "is_regression",
+            "regression_reason",
+        ]
+        labels = {
+            "body_md": "What did you do?",
+            "blockers_md": "Anything in your way?",
+            "work_date": "When was the work done?",
+            "hours_spent": "Hours",
+            "progress_percent": "Progress (%)",
+            "is_regression": "Progress went backwards",
+            "regression_reason": "Why did it go backwards?",
+        }
+        help_texts = {
+            "body_md": (
+                "Markdown. Say what you did and how — enough that someone else could follow it."
+            ),
+            "blockers_md": "Optional. Markdown.",
+        }
+        widgets = {
+            "body_md": forms.Textarea(attrs={"rows": 10}),
+            "blockers_md": forms.Textarea(attrs={"rows": 3}),
+            "work_date": forms.DateInput(attrs={"type": "date"}),
+            "regression_reason": forms.Textarea(attrs={"rows": 2}),
+        }
+
+    def __init__(self, *args, task, author, intent=INTENT_DRAFT, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.task = task
+        self.author = author
+        self.intent = intent
+        self.floor = last_approved_progress(task)
+
+        if not self.instance.work_date:
+            self.fields["work_date"].initial = now().date()
+
+        if task.has_subtasks:
+            # Counted from subtasks, never claimed (rule 3b) — so not asked for.
+            for name in ("progress_percent", "is_regression", "regression_reason"):
+                del self.fields[name]
+        else:
+            self.fields["progress_percent"].help_text = (
+                f"Last approved: {self.floor}%. "
+                "Going lower needs the box below ticked and a reason."
+            )
+
+    @property
+    def submitting(self):
+        return self.intent == self.INTENT_SUBMIT
+
+    def clean_work_date(self):
+        day = self.cleaned_data.get("work_date")
+        if day and day > now().date():
+            raise ValidationError("The work can't have happened in the future.")
+        return day
+
+    def clean_hours_spent(self):
+        hours = self.cleaned_data.get("hours_spent")
+        if hours is not None and hours > settings.MAX_HOURS_PER_UPDATE:
+            raise ValidationError(
+                f"One update covers one day's work — at most {settings.MAX_HOURS_PER_UPDATE} hours."
+            )
+        return hours
+
+    def clean(self):
+        cleaned = super().clean()
+        if not self.submitting:
+            return cleaned
+
+        # Rule 3 — words, not just markup.
+        if not plain_text(cleaned.get("body_md") or ""):
+            self.add_error("body_md", "Write what you did before submitting.")
+
+        # Rule 4 — progress never goes backwards silently.
+        if "progress_percent" in self.fields:
+            progress = cleaned.get("progress_percent")
+            regression = cleaned.get("is_regression")
+            if progress is not None and progress < self.floor and not regression:
+                self.add_error(
+                    "progress_percent",
+                    f"That's below the last approved {self.floor}%. If progress really went "
+                    "backwards, tick the box and say why.",
+                )
+            if regression and not (cleaned.get("regression_reason") or "").strip():
+                self.add_error("regression_reason", "Say why progress went backwards.")
+            if regression and progress is not None and progress >= self.floor:
+                cleaned["is_regression"] = False  # not actually backwards; drop the flag
+
+        # Rule 7 — a flood of submissions is noise, not progress.
+        if submissions_left(self.task, self.author) <= 0:
+            raise ValidationError(
+                f"You've submitted {settings.MAX_UPDATES_PER_TASK_PER_HOUR} updates on this task "
+                "in the last hour. Keep this one as a draft and submit it a little later."
+            )
+        return cleaned
 
 
 class ReopenTaskForm(forms.Form):
