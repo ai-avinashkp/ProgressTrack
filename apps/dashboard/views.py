@@ -9,7 +9,9 @@ both. The full Phase 5 dashboard (review queue, workload) builds on it.
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Q
+from django.http import StreamingHttpResponse
 from django.shortcuts import render
+from django.utils.timezone import now
 from django.views.decorators.http import require_http_methods
 
 from apps.accounts.models import Role, User
@@ -17,12 +19,13 @@ from apps.accounts.services import vacancies
 from apps.core import policy
 from apps.core.htmx import is_htmx
 from apps.core.mixins import policy_required
+from apps.core.models import AuditAction, record_audit
 from apps.projects.forms import AssignmentSearchForm
 from apps.projects.models import Project, ProjectAssignment
 from apps.projects.progress import weighted_percent_by_project
 from apps.tasks.models import CLOSED_STATUSES, Task, TaskStatus
 
-from . import reports
+from . import exports, reports
 from . import services as dashboard
 
 
@@ -158,5 +161,36 @@ def report_page(request):
             "waits": reports.open_waits(user),
             "quiet": reports.gone_quiet(user, people),
             "stale_days": settings.STALE_UPDATE_DAYS,
+            "can_export": policy.can_export_updates(user),
+            "export_periods": exports.PERIODS,
         },
     )
+
+
+@login_required
+@policy_required(policy.can_export_updates)
+@require_http_methods(["GET"])
+def export_updates(request):
+    try:
+        days = int(request.GET.get("days", exports.DEFAULT_PERIOD))
+    except ValueError:
+        days = exports.DEFAULT_PERIOD
+    if days not in exports.PERIODS:
+        days = exports.DEFAULT_PERIOD
+
+    updates = exports.updates_for_export(request.user, days)
+    record_audit(
+        AuditAction.UPDATES_EXPORTED,
+        actor=request.user,
+        request=request,
+        days=days,
+        rows=updates.count(),
+    )
+    response = StreamingHttpResponse(
+        exports.csv_lines(updates), content_type="text/csv; charset=utf-8"
+    )
+    filename = f"progresstrack-updates-{now().date().isoformat()}-{days}d.csv"
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    # Evidence about people: never kept by a shared cache.
+    response["Cache-Control"] = "private, no-store"
+    return response

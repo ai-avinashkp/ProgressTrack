@@ -55,6 +55,14 @@
       Approval rate is approved out of reviewed, within the period. A dash means nothing was reviewed &mdash;
       not a bad rate. Hours are what people logged on their updates.
     </p>
+    {% if can_export %}
+      <div class="row center">
+        <span class="muted small">Download every update you can open, as CSV:</span>
+        {% for p in export_periods %}
+          <a class="btn ghost" href="{% url 'dashboard:export_updates' %}?days={{ p }}" download>Last {{ p }} days</a>
+        {% endfor %}
+      </div>
+    {% endif %}
   </section>
 
   {% include "dashboard/_workload.html" %}

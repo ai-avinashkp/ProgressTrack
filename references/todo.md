@@ -461,7 +461,7 @@ Redis can be wired earlier for caching; the worker lands here.
 - [x] Productivity per person over 7 / 30 / 90 days — updates, hours logged, approved, sent back, approval rate (a dash, not 0%, when nothing was reviewed), awaiting review, last update; people with no updates still listed
 - [x] Team workload — the dashboard's workload table, over the same people
 - [x] Needs a look — overdue (days late, holders), waiting on something (reason, note, longest first), gone quiet (same rule as the reminder job). Lists capped at 50 with the total shown; fixed query count as the team grows (asserted)
-- [ ] CSV export of updates (`export_updates` permission)
+- [x] **Step 3** — CSV export of updates (`policy.can_export_updates`; `apps/dashboard/exports.py`), from the reports page for 7 / 30 / 90 / 365 days. Exactly what the exporter can open, never drafts; Markdown exported as the plain words; review decision, reviewer and comment included. **Formula injection defused** (cells starting `= + - @` tab CR get a `'`). Streamed (`iterator`), UTF-8 with BOM for Excel, `no-store`, and audited (`UPDATES_EXPORTED`, with period and row count)
 - [ ] Global search across projects / tasks / updates, scoped by `visible_to`
 - [ ] Pagination everywhere; `select_related` / `prefetch_related` audit
 - [ ] N+1 sweep with `django-debug-toolbar`; add the DB indexes it points at

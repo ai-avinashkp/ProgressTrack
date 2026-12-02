@@ -157,6 +157,7 @@ class AuditAction(models.TextChoices):
     SCREENSHOT_REMOVED = "SCREENSHOT_REMOVED", "Screenshot removed"
     UPDATE_DRAFT_DISCARDED = "UPDATE_DRAFT_DISCARDED", "Draft update discarded"
     UPDATE_REVIEWED = "UPDATE_REVIEWED", "Update reviewed"
+    UPDATES_EXPORTED = "UPDATES_EXPORTED", "Updates exported to CSV"
     LIMIT_OVERRIDDEN = "LIMIT_OVERRIDDEN", "Assignment limit overridden"
     PERMISSION_DENIED = "PERMISSION_DENIED", "Permission denied"
     LOGIN_LOCKED = "LOGIN_LOCKED", "Sign-in locked after repeated failures"
