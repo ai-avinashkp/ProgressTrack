@@ -1,0 +1,27 @@
+{% load static %}<!doctype html>
+{% comment %}
+Rendered by Django's server_error view with an empty context — no request, no
+user, no context processors — because the error may be the database or the
+cache itself. So this page stands alone: it doesn't extend base.html, queries
+nothing, and needs only the stylesheet.
+{% endcomment %}
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Something went wrong</title>
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+</head>
+<body>
+  <header><a class="brand" href="/">ProgressTrack</a></header>
+  <main id="main">
+    <h1>Something went wrong on our side</h1>
+    <p class="sub">
+      It isn't anything you did, and it has been logged. If you were saving something, check
+      whether it went through before trying again. If this keeps happening, tell your
+      administrator what you were doing.
+    </p>
+    <p><a href="/">Back to your dashboard</a></p>
+  </main>
+</body>
+</html>

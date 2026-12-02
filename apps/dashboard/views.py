@@ -8,6 +8,7 @@ both. The full Phase 5 dashboard (review queue, workload) builds on it.
 
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
 from django.db.models import Count, Q
 from django.http import StreamingHttpResponse
 from django.shortcuts import render
@@ -27,6 +28,8 @@ from apps.tasks.models import CLOSED_STATUSES, Task, TaskStatus
 
 from . import exports, reports, search
 from . import services as dashboard
+
+PROJECTS_PER_PAGE = 25
 
 
 def _task_stats(user, projects):
@@ -61,7 +64,9 @@ def home(request):
         if status := search.cleaned_data.get("status"):
             projects = projects.filter(status=status)
 
-    projects = list(projects)
+    # Paged before the stats, so progress is computed only for what's on screen.
+    page = Paginator(projects, PROJECTS_PER_PAGE).get_page(request.GET.get("page"))
+    projects = list(page.object_list)
     stats = _task_stats(user, projects)
     rows = [
         {
@@ -75,6 +80,7 @@ def home(request):
 
     context = {
         "rows": rows,
+        "page_obj": page,
         "search": search,
         "searching": bool(request.GET),
         "can_create": policy.can_create_project(user),

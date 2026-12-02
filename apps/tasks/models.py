@@ -183,6 +183,11 @@ class Task(MarkdownFieldsMixin, UUIDModel, TimeStampedModel, SoftDeleteModel):
 
     class Meta:
         ordering = ["-created_at"]
+        indexes = [
+            # Overdue sweeps and reports: due date first, not the near-useless
+            # deleted_at index SQLite otherwise picks (Phase 9 query-plan check).
+            models.Index(fields=["due_date", "status"], name="task_due_status"),
+        ]
         permissions = [
             ("assign_task", "Can assign a task to an employee"),
             ("reassign_task", "Can move a task to a different employee"),
@@ -556,6 +561,12 @@ class TaskUpdate(MarkdownFieldsMixin, UUIDModel, TimeStampedModel, SoftDeleteMod
                 condition=Q(status="DRAFT", deleted_at__isnull=True),
                 name="one_draft_per_author_per_task",
             ),
+        ]
+        indexes = [
+            # The review queue: submitted, oldest first — no sort step.
+            models.Index(fields=["status", "submitted_at"], name="update_status_submitted"),
+            # A person's updates over a period: reports, digest, reminders.
+            models.Index(fields=["author", "submitted_at"], name="update_author_submitted"),
         ]
         permissions = [
             ("review_update", "Can approve or request changes on an update"),

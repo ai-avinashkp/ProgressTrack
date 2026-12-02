@@ -88,6 +88,8 @@ class Notification(UUIDModel):
             models.Index(
                 fields=["recipient"], condition=Q(read_at__isnull=True), name="notif_unread"
             ),
+            # The paged list, newest first.
+            models.Index(fields=["recipient", "-created_at"], name="notif_recipient_recent"),
         ]
 
     def __str__(self):

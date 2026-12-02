@@ -24,7 +24,8 @@
       </tbody>
     </table>
   </div>
-  <p class="help">{{ rows|length }} of {{ total }} waiting.</p>
+  <p class="help">{% if matching != total %}{{ matching }} match of {{ total }} waiting.{% else %}{{ total }} waiting.{% endif %}</p>
+  {% include "partials/_pagination.html" with page=page_obj %}
 {% elif total %}
   {% include "partials/_empty.html" with title="Nothing matches." body="Try clearing a filter." %}
 {% else %}

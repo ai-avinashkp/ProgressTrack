@@ -46,6 +46,12 @@ you can rewrite isn't a record.
   change. Nobody reviews their own update, a decision is final, and the employee answers with a
   *new* update. Reaching 100% puts the task in "Ready for review", but marking it Done stays a
   separate decision for the manager.
+- **Notifications that arrive live** — a bell, a toast, and a review queue that fills itself in,
+  plus an email for each, a morning digest for managers in their own timezone, and a nudge when
+  someone's work has gone quiet.
+- **Reports a manager can act on**: progress weighted by task estimates, each person's updates,
+  hours and approval rate, and what's overdue, waiting, or gone quiet — with a CSV export that
+  can't smuggle a spreadsheet formula. Search across everything you're allowed to open.
 - **"Are you sure?"** before anything that removes access or work — and before assignment, since
   that's what grants it.
 - **Role dashboards**: team workload (allocation, work in progress against a limit, waiting,
@@ -98,8 +104,9 @@ I deliberately left out and why, is in [references/todo.md](references/todo.md).
 | 5 | UI: dashboards, HTMX interactions, accessibility | ✅ |
 | 6 | Task updates — Markdown editor, drafts, screenshots with checked uploads | ✅ |
 | 7 | Review workflow — queue, approve or send back, feedback loop | ✅ |
-| 8 | Celery jobs, notifications, live updates (SSE) | ⏳ |
-| 9–10 | Reporting, hardening, production settings | ⏳ |
+| 8 | Background jobs, notifications, live updates (SSE), surviving Redis outages | ✅ |
+| 9 | Weighted progress, reports, CSV export, search | ✅ |
+| 10 | Hardening, production settings | ⏳ |
 
 ---
 

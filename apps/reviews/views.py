@@ -8,6 +8,7 @@ transaction for the race between two reviewers.
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods
@@ -23,32 +24,38 @@ from .forms import QueueFilterForm, ReviewForm
 from .models import ReviewDecision
 from .services import AlreadyReviewed, decide, filter_queue, review_queue, sent_back
 
+QUEUE_PER_PAGE = 25
+
 
 @login_required
 @policy_required(policy.can_view_review_queue)
 @require_http_methods(["GET"])
 def queue(request):
     pending = review_queue(request.user)
-    everything = list(pending)
-    filters = QueueFilterForm(request.GET or None, queue=everything)
+    filters = QueueFilterForm(request.GET or None, queue=pending)
 
-    rows = everything
+    matching = pending
     if filters.is_valid() and any(filters.cleaned_data.values()):
         cd = filters.cleaned_data
-        rows = list(
-            filter_queue(
-                pending,
-                project=cd.get("project"),
-                author=cd.get("author"),
-                older_than_days=cd.get("age"),
-                q=cd.get("q") or "",
-            )
+        matching = filter_queue(
+            pending,
+            project=cd.get("project"),
+            author=cd.get("author"),
+            older_than_days=cd.get("age"),
+            q=cd.get("q") or "",
         )
+    page = Paginator(matching, QUEUE_PER_PAGE).get_page(request.GET.get("page"))
 
     return render(
         request,
         template_for(request, "reviews/queue.html", "reviews/_queue_rows.html"),
-        {"rows": rows, "filters": filters, "total": len(everything)},
+        {
+            "rows": list(page.object_list),
+            "page_obj": page,
+            "matching": page.paginator.count,
+            "filters": filters,
+            "total": pending.count(),
+        },
     )
 
 

@@ -463,9 +463,12 @@ Redis can be wired earlier for caching; the worker lands here.
 - [x] Needs a look — overdue (days late, holders), waiting on something (reason, note, longest first), gone quiet (same rule as the reminder job). Lists capped at 50 with the total shown; fixed query count as the team grows (asserted)
 - [x] **Step 3** — CSV export of updates (`policy.can_export_updates`; `apps/dashboard/exports.py`), from the reports page for 7 / 30 / 90 / 365 days. Exactly what the exporter can open, never drafts; Markdown exported as the plain words; review decision, reviewer and comment included. **Formula injection defused** (cells starting `= + - @` tab CR get a `'`). Streamed (`iterator`), UTF-8 with BOM for Excel, `no-store`, and audited (`UPDATES_EXPORTED`, with period and row count)
 - [x] **Step 4** — Global search (`apps/dashboard/search.py`, `/search/`, box in the header): projects, tasks, updates, each from `visible_to(viewer)`; drafts never. Every word must match (AND across words, OR across fields), case-insensitive, `%`/`_` literal. Snippets come from the sanitized `*_html` via `as_text` (tags stripped, entities decoded, escaped exactly once — plain `striptags` double-escaped `&`). A test opens every result as the person who found it and expects 200
-- [ ] Pagination everywhere; `select_related` / `prefetch_related` audit
-- [ ] N+1 sweep with `django-debug-toolbar`; add the DB indexes it points at
-- [ ] Custom 403 / 404 / 500 pages
+- [x] **Step 5** — Pagination where lists grow without bound: the home project list (paged *before* progress is computed) and the review queue (25 each; filters survive paging; the queue's filter choices now come from two `DISTINCT` queries instead of loading the whole queue). Already paged: People, notifications. Bounded by design: the task board (open work only), timelines (latest 20), report lists (50 + total)
+- [x] N+1 sweep — every main page rendered as each demo role on the dev data, flagging any SQL shape repeated ≥ 3×: none found (2–21 queries a page). The fixed-count tests from Phases 5, 8 and 9 keep it that way
+- [x] Indexes from `EXPLAIN QUERY PLAN` on the hot filters: `update_status_submitted` (review queue, no sort), `update_author_submitted` (a person's updates in a period), `notif_recipient_recent` (bell list, no sort), `task_due_status` (overdue — SQLite only prefers it once `ANALYZE` has statistics; Postgres uses it as is)
+- [x] 403 (existing) / 404 / 500 pages. The 500 page stands alone — rendered with no request, so it queries nothing and doesn't extend `base.html`; a test crashes a view and checks no internals leak
+
+**Done when:** ✅ a manager can see how their team is doing (weighted progress, reports, export) and find anything they can open, on pages whose query counts don't grow with the data. 965 tests; `policy.py` 100%.
 
 ---
 

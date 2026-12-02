@@ -35,6 +35,7 @@
       </tbody>
     </table>
   </div>
+  {% include "partials/_pagination.html" with page=page_obj %}
 
 {% elif searching %}
   {% include "partials/_empty.html" with title="Nothing matches." body="Try clearing the filter." %}

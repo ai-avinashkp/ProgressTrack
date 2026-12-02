@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Not found{% endblock %}
+
+{% block content %}
+  <h1>There's nothing here</h1>
+  <p class="sub">
+    The link may be mistyped, or what it pointed to was deleted. If someone sent it to you, it's
+    worth asking them for a fresh one.
+  </p>
+
+  <p><a href="{% url 'dashboard:home' %}">Back to your dashboard</a></p>
+{% endblock %}

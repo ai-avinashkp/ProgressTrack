@@ -53,17 +53,28 @@ class QueueFilterForm(forms.Form):
     age = forms.TypedChoiceField(required=False, choices=AGE_CHOICES, coerce=int, empty_value=None)
 
     def __init__(self, *args, queue, **kwargs):
+        """`queue` is the viewer's review-queue queryset. Two small distinct
+        queries, not a walk over every update, however long the queue gets."""
         super().__init__(*args, **kwargs)
-        projects = {}
-        authors = {}
-        for update in queue:
-            projects[str(update.task.project_id)] = str(update.task.project)
-            authors[str(update.author_id)] = update.author.full_name or update.author.email
+        projects = (
+            queue.order_by()
+            .values_list("task__project_id", "task__project__code", "task__project__name")
+            .distinct()
+        )
+        authors = (
+            queue.order_by()
+            .values_list("author_id", "author__full_name", "author__email")
+            .distinct()
+        )
         self.fields["project"].choices = [
             ("", "Any project"),
-            *sorted(projects.items(), key=lambda kv: kv[1]),
+            *sorted(
+                ((str(pk), f"{code} {name}") for pk, code, name in projects), key=lambda kv: kv[1]
+            ),
         ]
         self.fields["author"].choices = [
             ("", "Anyone"),
-            *sorted(authors.items(), key=lambda kv: kv[1]),
+            *sorted(
+                ((str(pk), name or email) for pk, name, email in authors), key=lambda kv: kv[1]
+            ),
         ]
