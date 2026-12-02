@@ -445,6 +445,12 @@ def can_review_update(user, update):
     return manages_project(user, update.task.project)
 
 
+def can_view_notification(user, notification):
+    """Your own, and only your own — administrators included. A notification
+    names work and people; it is addressed to one person."""
+    return _active(user) and notification.recipient_id == user.pk
+
+
 def can_view_review_queue(user):
     """Anyone who can review at all. Which updates appear is reviews.services.review_queue."""
     return _active(user) and user.has_perm("tasks.review_update")

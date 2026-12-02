@@ -34,6 +34,7 @@ projects lead to their tasks, with breadcrumbs back up (partials/_breadcrumbs).
       {% if user.is_authenticated %}
         {% can "view_users" user as show_people %}
         {% if show_people %}<a href="{% url 'accounts:user_list' %}">People</a>{% endif %}
+        <a class="bell" href="{% url 'notifications:list' %}"{% if unread_notifications %} aria-label="Notifications, {{ unread_notifications }} unread"{% endif %}>Notifications{% if unread_notifications %}<span class="badge" aria-hidden="true">{% if unread_notifications > 99 %}99+{% else %}{{ unread_notifications }}{% endif %}</span>{% endif %}</a>
         <span class="muted who">{{ user.full_name }} &middot; {{ user.get_role_display }}</span>
         <form method="post" action="{% url 'accounts:logout' %}">
           {% csrf_token %}

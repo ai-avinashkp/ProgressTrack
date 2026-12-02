@@ -125,6 +125,9 @@ def submit(update, actor, request=None):
         hours=str(update.hours_spent),
         is_regression=update.is_regression,
     )
+    from apps.notifications.tasks import notify_reviewers
+
+    transaction.on_commit(lambda: notify_reviewers.delay(str(update.pk)))
     return update
 
 

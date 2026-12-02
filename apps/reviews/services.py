@@ -123,4 +123,7 @@ def decide(update, reviewer, decision, comment_md="", request=None):
         progress_before=before,
         progress_after=task.progress_percent,
     )
+    from apps.notifications.tasks import notify_author
+
+    transaction.on_commit(lambda: notify_author.delay(str(review.pk)))
     return review, moved_to_review

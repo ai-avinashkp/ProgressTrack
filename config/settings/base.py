@@ -76,6 +76,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "apps.notifications.context_processors.notifications",
             ],
         },
     },
@@ -194,6 +195,9 @@ SESSION_ENGINE = "django.contrib.sessions.backends.cached_db"
 
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="no-reply@epp.local")
 SERVER_EMAIL = DEFAULT_FROM_EMAIL
+
+# Links in emails sent by the worker, which has no request to build them from.
+SITE_URL = env("SITE_URL", default="http://localhost:8000").rstrip("/")
 
 
 # ---------------------------------------------------------------------------

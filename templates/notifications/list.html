@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Notifications{% endblock %}
+
+{% block content %}
+  <div class="spread center mb-2">
+    <h1 class="m-0">Notifications</h1>
+    {% if unread_notifications %}
+      <form method="post" action="{% url 'notifications:mark_all_read' %}">
+        {% csrf_token %}<button type="submit" class="ghost">Mark all read</button>
+      </form>
+    {% endif %}
+  </div>
+
+  {% if page_obj.object_list %}
+    <ul class="notif-list">
+      {% for n in page_obj %}
+        <li class="card notif{% if n.is_unread %} unread{% endif %}">
+          <form method="post" action="{% url 'notifications:open' n.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="linkbtn notif-open">
+              {% if n.is_unread %}<span class="dot" aria-hidden="true"></span><span class="sr-only">Unread: </span>{% endif %}
+              {{ n.message }}
+            </button>
+          </form>
+          <span class="muted small nowrap">{{ n.get_verb_display }} &middot; {{ n.created_at|timesince }} ago</span>
+        </li>
+      {% endfor %}
+    </ul>
+    {% include "partials/_pagination.html" with page=page_obj %}
+  {% else %}
+    {% include "partials/_empty.html" with title="No notifications." body="You'll hear here when work is assigned to you, when an update needs your review, and when one of yours is reviewed." %}
+  {% endif %}
+{% endblock %}

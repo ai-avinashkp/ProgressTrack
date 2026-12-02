@@ -133,6 +133,9 @@ def assign_task(task, employee, assigned_by, request=None, override_reason=""):
             reason=override_reason,
         )
 
+    from apps.notifications.tasks import notify_assignee
+
+    transaction.on_commit(lambda: notify_assignee.delay(str(assignment.pk)))
     return assignment
 
 

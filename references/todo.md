@@ -440,12 +440,13 @@ Redis can be wired earlier for caching; the worker lands here.
 - [x] Django cache + sessions on Redis db 2
 - [x] **Step 1** — `apps.core.tasks.send_email`: every account email (verification, reset, invitation) is rendered in the request and sent from the worker; retried with backoff on SMTP/connection errors; a redelivered job doesn't resend (cache-held digest, released on failure)
 - [x] **Step 1** — `apps.tasks.tasks.process_screenshot`: 480px WebP thumbnail, queued `on_commit`, `is_processed`; galleries load `tasks:screenshot_thumb` (same policy, falls back to the original until ready), the lightbox opens the original. EXIF strip, checksum and dimensions stay in the upload request — a security step never waits on a queue
-- [ ] Tasks still to come: `notify_reviewers`, `notify_author` (step 2), `rebuild_project_stats` (Phase 9 rollup)
+- [x] **Step 2** — `notify_reviewers` (the project owner; for an owner's own update, the first reviewer up their line — one person, not a broadcast), `notify_author` (approved / changes requested; the comment stays on the page), `notify_assignee`. Queued `on_commit`; each re-reads state and skips work that changed (already reviewed, unassigned)
+- [ ] `rebuild_project_stats` → Phase 9 rollup
 - [x] All tasks so far take **IDs or plain values, not model instances**, and are idempotent — each is run twice in `test_background.py`
 - [ ] Celery Beat schedule: `sweep_overdue_tasks` (hourly), `daily_digest` (08:00 per-tz), `stale_update_reminder` (daily), `purge_expired_tokens` (daily), `cleanup_orphan_media` (weekly)
-- [ ] `Notification` model + in-app bell + unread badge
+- [x] **Step 2** — `Notification` model (one row per person per event — unique constraint, so a rerun is a no-op; partial index for the unread count), bell + unread badge in the header, notifications page (paginated, mark all read), opening one is a POST that marks it read and redirects to a server-written local link, whose page runs its own policy. `policy.can_view_notification`: recipient only, admins included
 - [ ] **Live delivery over SSE** (decided 2026-11-20, lower server load than polling — [architecture.md §5.5.1](architecture.md#551-live-delivery--server-sent-events-decided-2026-11-20)): async `GET /events/` under uvicorn, one Redis pub/sub listener per process, write-then-publish, `Last-Event-ID` catch-up, 25 s heartbeat, 60 s poll fallback. Vendor the HTMX SSE extension. Load-test idle connections before calling it done.
-- [ ] Email fan-out through the console backend
+- [x] **Step 2** — Email fan-out: each new notification is emailed once (`emailed_at`) through `send_email`; links use `SITE_URL`
 - [ ] Redis rate-limit counters wired into login / registration / reset / update submission
 - [ ] Tests: eager-mode side effects; run each task twice to prove idempotency
 

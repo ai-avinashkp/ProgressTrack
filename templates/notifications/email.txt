@@ -1,0 +1,9 @@
+{% autoescape off %}Hi {{ notification.recipient.full_name }},
+
+{{ notification.message }}.
+
+Open it: {{ url }}
+
+You're getting this because you use ProgressTrack. You'll also find it under the bell
+next time you sign in.
+{% endautoescape %}
