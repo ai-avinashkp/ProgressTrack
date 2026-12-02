@@ -21,7 +21,14 @@ write up what they did in Markdown, attach screenshots, and the manager reviews 
 never be edited — corrections are new updates. The log is append-only, because a progress record
 you can rewrite isn't a record.
 
-<!-- Screenshots go here. -->
+![A project page as an employee sees it: progress weighted by estimate, open, done, overdue and waiting counts, the tasks assigned to them, and the project team](docs/screenshots/project-page.png)
+
+*A project as an employee sees it — only the tasks handed to them, with progress weighted by
+estimate.*
+
+![The notifications page with its empty state, shown with the Django debug toolbar open in development](docs/screenshots/notifications.png)
+
+*Notifications, here empty — shown in development with the debug toolbar open.*
 
 ---
 
