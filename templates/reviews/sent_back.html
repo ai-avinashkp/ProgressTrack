@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Sent back to you{% endblock %}
+
+{% block content %}
+  <h1>Updates sent back to you</h1>
+  <p class="sub">
+    Your manager asked for changes. The original stays in the record; answer with a new update on
+    the task. Once you do, it drops off this list.
+  </p>
+  {% for update in rows %}
+    <article class="card mb-2">
+      <div class="spread center mb-1">
+        <a href="{% url 'tasks:detail' update.task.pk %}"><strong>{{ update.task.title }}</strong></a>
+        <span class="muted small nowrap">submitted {{ update.submitted_at|date:"d M Y, H:i" }}</span>
+      </div>
+      {% with review=update.review_or_none %}
+        {% if review %}
+          <div class="quote quote-warn">
+            <span class="stat-label">{{ review.reviewer.full_name }} asked for changes</span>
+            <div class="prose">{{ review.comment_html|safe }}</div>
+          </div>
+        {% endif %}
+      {% endwith %}
+      <div class="row mt-1">
+        <a class="btn" href="{% url 'tasks:update_create' update.task.pk %}">Write a new update</a>
+        <a class="btn ghost" href="{% url 'tasks:update_detail' update.pk %}">See what you sent</a>
+      </div>
+    </article>
+  {% empty %}
+    {% include "partials/_empty.html" with title="Nothing sent back." body="When a manager asks for changes on one of your updates, it shows up here with their comment." %}
+  {% endfor %}
+{% endblock %}

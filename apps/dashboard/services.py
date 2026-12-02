@@ -16,6 +16,7 @@ from django.utils.timezone import now
 from apps.accounts.models import Role, User
 from apps.core.models import AuditEvent
 from apps.projects.models import ProjectAssignment
+from apps.reviews.services import review_queue, sent_back
 from apps.tasks.models import (
     CLOSED_STATUSES,
     WIP_STATUSES,
@@ -24,8 +25,6 @@ from apps.tasks.models import (
     TaskAssignment,
     TaskBlock,
     TaskStatus,
-    TaskUpdate,
-    UpdateStatus,
 )
 
 
@@ -47,17 +46,14 @@ def attention(user):
         in_review=Count("pk", filter=Q(status=TaskStatus.IN_REVIEW)),
         overdue=Count("pk", filter=Q(due_date__lt=today)),
     )
-    counts["changes_requested"] = (
-        TaskUpdate.objects.visible_to(user)
-        .filter(author=user, status=UpdateStatus.CHANGES_REQUESTED)
-        .count()
-    )
+    # Sent back and not yet answered: a reply with a new update clears it.
+    counts["changes_requested"] = sent_back(user).count()
     return counts
 
 
 def review_queue_count(user):
     """Submitted updates the viewer could review — never their own."""
-    return TaskUpdate.objects.visible_to(user).pending_review().exclude(author=user).count()
+    return review_queue(user).count()
 
 
 def team_for(user):

@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block extra_head %}{% include "partials/_editor_assets.html" %}{% endblock %}
+{% block title %}Review &middot; {{ task.title }}{% endblock %}
+
+{% block content %}
+  <h1>Review an update</h1>
+  <p class="sub">
+    On <a href="{% url 'tasks:detail' task.pk %}">“{{ task.title }}”</a>
+    &middot; {{ task.project.code }} &middot; the task is at {{ task.progress_percent }}%
+    {% if task.has_subtasks %}(counted from subtasks){% endif %}.
+  </p>
+
+  {% include "tasks/_update_entry.html" with update=update delta=None %}
+
+  <section class="card mb-2">
+    <h2 class="mt-0">Your decision</h2>
+    <p class="help mt-0">
+      A decision is final. Approving
+      {% if task.has_subtasks %}accepts the work; progress keeps being counted from subtasks.{% else %}sets the task's progress to {{ update.progress_percent }}%.{% endif %}
+      Sending it back needs a comment saying what to change; they reply with a new update.
+    </p>
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% if form.non_field_errors %}
+        <div class="alert error">{% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}</div>
+      {% endif %}
+      <div class="field">
+        <label for="{{ form.comment_md.id_for_label }}">{{ form.comment_md.label }}</label>
+        {{ form.comment_md }}
+        <div class="help">{{ form.comment_md.help_text }}</div>
+        {{ form.comment_md.errors }}
+      </div>
+      <div class="row">
+        <button type="submit" name="decision" value="{{ approve }}">Approve</button>
+        <button type="submit" name="decision" value="{{ send_back }}" class="ghost">Send back for changes</button>
+        <a class="btn ghost" href="{% url 'reviews:queue' %}">Back to the queue</a>
+      </div>
+    </form>
+  </section>
+
+  {% if history %}
+    <h2>Earlier updates on this task</h2>
+    {% for entry in history %}
+      {% include "tasks/_update_entry.html" with update=entry.update delta=entry.delta %}
+    {% endfor %}
+  {% endif %}
+{% endblock %}

@@ -445,6 +445,11 @@ def can_review_update(user, update):
     return manages_project(user, update.task.project)
 
 
+def can_view_review_queue(user):
+    """Anyone who can review at all. Which updates appear is reviews.services.review_queue."""
+    return _active(user) and user.has_perm("tasks.review_update")
+
+
 def can_export_updates(user):
     return _active(user) and user.has_perm("tasks.export_updates")
 

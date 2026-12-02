@@ -270,7 +270,7 @@
     {% endif %}
 
     {% for entry in updates %}
-      {% include "tasks/_update_entry.html" with update=entry.update delta=entry.delta %}
+      {% include "tasks/_update_entry.html" with update=entry.update delta=entry.delta can_review=entry.can_review %}
     {% empty %}
       {% if can_write_update %}
         {% include "partials/_empty.html" with title="No updates yet." body="Say what you did and how. Your manager reviews each update; once submitted it can't be changed." %}

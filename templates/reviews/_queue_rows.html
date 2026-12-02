@@ -1,0 +1,32 @@
+{% comment %} The review queue body. Swapped in by HTMX as the filters change (queue.html). {% endcomment %}
+{% if rows %}
+  <div class="table-scroll">
+    <table class="list">
+      <thead>
+        <tr><th>Task</th><th>From</th><th>Reports</th><th>Submitted</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for update in rows %}
+          <tr>
+            <td>
+              <a href="{% url 'tasks:detail' update.task.pk %}"><strong>{{ update.task.title }}</strong></a><br>
+              <span class="muted small">{{ update.task.project.code }} {{ update.task.project.name }}</span>
+            </td>
+            <td>{{ update.author.full_name }}</td>
+            <td class="nowrap">
+              {{ update.progress_percent }}%
+              {% if update.is_regression %}<span class="pill warn">Went backwards</span>{% endif %}
+            </td>
+            <td class="muted nowrap">{{ update.submitted_at|timesince }} ago</td>
+            <td><a class="btn" href="{% url 'reviews:detail' update.pk %}">Review</a></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="help">{{ rows|length }} of {{ total }} waiting.</p>
+{% elif total %}
+  {% include "partials/_empty.html" with title="Nothing matches." body="Try clearing a filter." %}
+{% else %}
+  {% include "partials/_empty.html" with title="Nothing to review." body="Submitted updates on your projects appear here." %}
+{% endif %}

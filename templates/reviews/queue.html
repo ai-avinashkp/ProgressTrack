@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Updates to review{% endblock %}
+{% block main_class %}wide{% endblock %}
+
+{% block content %}
+  <h1>Updates to review</h1>
+  <p class="sub">
+    Submitted updates on work you manage, oldest first. Your own updates never appear here &mdash;
+    nobody approves their own work.
+  </p>
+
+  {% comment %} Plain GET form; HTMX swaps only the rows and keeps the URL shareable. {% endcomment %}
+  <div class="toolbar">
+    <form method="get" action="{% url 'reviews:queue' %}" role="search"
+          hx-get="{% url 'reviews:queue' %}" hx-target="#queue" hx-push-url="true"
+          hx-trigger="input changed delay:300ms from:input[name=q], change"
+          hx-indicator="#queue">
+      <label class="sr-only" for="{{ filters.q.id_for_label }}">Search</label>{{ filters.q }}
+      <label class="sr-only" for="{{ filters.project.id_for_label }}">Project</label>{{ filters.project }}
+      <label class="sr-only" for="{{ filters.author.id_for_label }}">Employee</label>{{ filters.author }}
+      <label class="sr-only" for="{{ filters.age.id_for_label }}">Waiting for</label>{{ filters.age }}
+      <noscript><button class="btn ghost" type="submit">Filter</button></noscript>
+    </form>
+  </div>
+
+  <div id="queue" class="dim">
+    {% include "reviews/_queue_rows.html" %}
+  </div>
+{% endblock %}

@@ -41,6 +41,11 @@ you can rewrite isn't a record.
 - **Offboarding that doesn't strand people.** Deactivating a manager requires naming a successor,
   defaulting to their own manager, so nobody reports to an empty seat and no project is left without
   an owner. Filling the vacancy later is a hand-over.
+- **Reviews with a paper trail.** Managers work through a queue of submitted updates and either
+  approve one, which moves the task's progress, or send it back with a comment that says what to
+  change. Nobody reviews their own update, a decision is final, and the employee answers with a
+  *new* update. Reaching 100% puts the task in "Ready for review", but marking it Done stays a
+  separate decision for the manager.
 - **"Are you sure?"** before anything that removes access or work — and before assignment, since
   that's what grants it.
 - **Role dashboards**: team workload (allocation, work in progress against a limit, waiting,
@@ -89,7 +94,7 @@ I deliberately left out and why, is in [references/todo.md](references/todo.md).
 | 4c | Director role, people management, offboarding, confirmations | ✅ |
 | 5 | UI: dashboards, HTMX interactions, accessibility | ✅ |
 | 6 | Task updates — Markdown editor, drafts, screenshots with checked uploads | ✅ |
-| 7 | Review workflow | ⏳ |
+| 7 | Review workflow — queue, approve or send back, feedback loop | ✅ |
 | 8 | Celery jobs, notifications, live updates (SSE) | ⏳ |
 | 9–10 | Reporting, hardening, production settings | ⏳ |
 
@@ -155,7 +160,7 @@ apps/
   accounts/   users, roles, invitations, people management, sign-in lockout
   projects/   projects, teams, milestones, repository links
   tasks/      tasks, subtasks, waits, updates
-  reviews/    update reviews (Phase 7)
+  reviews/    review queue, decisions, "sent back to you"
   dashboard/  the home page and role dashboards
 templates/    pages; partials/ holds the HTMX fragments
 static/       css/app.css, js/, vendor/ (pinned HTMX + Alpine)

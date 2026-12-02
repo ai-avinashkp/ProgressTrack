@@ -7,7 +7,7 @@ Markdown, with screenshots as evidence. Once submitted it is append-only.
 import uuid
 
 from django.conf import settings
-from django.core.exceptions import ValidationError
+from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
@@ -579,6 +579,14 @@ class TaskUpdate(MarkdownFieldsMixin, UUIDModel, TimeStampedModel, SoftDeleteMod
     @property
     def is_awaiting_review(self):
         return self.status == UpdateStatus.SUBMITTED
+
+    @property
+    def review_or_none(self):
+        """The manager's decision, if any (the reverse OneToOne raises otherwise)."""
+        try:
+            return self.review
+        except ObjectDoesNotExist:
+            return None
 
     def mark_submitted(self):
         self.status = UpdateStatus.SUBMITTED

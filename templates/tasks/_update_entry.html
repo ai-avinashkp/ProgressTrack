@@ -33,4 +33,15 @@ come only from apps/core/markdown.py — hard rule 6.
       <div class="prose">{{ update.blockers_html|safe }}</div>
     </div>
   {% endif %}
+  {% with review=update.review_or_none %}
+    {% if review %}
+      <div class="quote{% if not review.is_approval %} quote-warn{% endif %} mt-1">
+        <span class="stat-label">{{ review.get_decision_display }} by {{ review.reviewer.full_name }} &middot; {{ review.reviewed_at|date:"d M Y, H:i" }}</span>
+        {% if review.comment_html %}<div class="prose">{{ review.comment_html|safe }}</div>{% endif %}
+      </div>
+    {% endif %}
+  {% endwith %}
+  {% if can_review %}
+    <div class="row mt-1"><a class="btn" href="{% url 'reviews:detail' update.pk %}">Review this update</a></div>
+  {% endif %}
 </article>

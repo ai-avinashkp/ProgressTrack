@@ -64,16 +64,20 @@ def timeline(viewer, task, limit=20):
         TaskUpdate.objects.visible_to(viewer)
         .filter(task=task)
         .exclude(status=UpdateStatus.DRAFT)
-        .select_related("author")
+        .select_related("author", "review__reviewer")
         .order_by("-submitted_at", "-created_at")[: limit + 1]
     )
+    from apps.core import policy
+
     entries = []
     for index, update in enumerate(rows[:limit]):
+        update.task = task  # already loaded; spares the policy a query per row
         previous = rows[index + 1] if index + 1 < len(rows) else None
         entries.append(
             {
                 "update": update,
                 "delta": update.progress_percent - previous.progress_percent if previous else None,
+                "can_review": policy.can_review_update(viewer, update),
             }
         )
     return entries

@@ -414,16 +414,18 @@ covered server-side only — no browser test harness yet (Phase 10).
 ## Phase 7 — Review workflow
 
 - [x] `UpdateReview` model (OneToOne with update, decision, `comment_md`/`_html`) — *Phase 2*, with self-review and blank-rejection both blocked in `clean()`
-- [ ] Manager review queue — filter by project / employee / age, HTMX-updated
-- [ ] Review detail: rendered Markdown, screenshot gallery, prior updates for context
-- [ ] Approve → set `Task.progress_percent`; at 100 → `Task.status = IN_REVIEW`
-- [ ] Request changes → **non-empty comment required**
-- [ ] **Reviewer ≠ author**, enforced in policy (nobody approves their own work)
-- [ ] Employee sees feedback on their dashboard; responds with a *new* update
-- [ ] Manager marks task `DONE` (separate deliberate action, not automatic)
-- [ ] Tests: self-review blocked, empty-comment rejection, progress propagation, double-review blocked
+- [x] Manager review queue (`reviews:queue`) — oldest first, filter by project / employee / age / text, HTMX-swapped rows, URL kept shareable. Filter choices come from the viewer's own queue
+- [x] Review page: the update (rendered Markdown, screenshots, blockers) plus the last five updates on the task for context
+- [x] Approve → `Task.recalculate_progress()` (rule 3b: adopts the approved figure only when the task has no subtasks); at 100 → `IN_REVIEW`, closing any open wait. Closed tasks stay closed
+- [x] Request changes → **non-empty comment required** (form + model `clean()`)
+- [x] **Reviewer ≠ author** in `can_review_update`; the queue excludes your own updates the same way. New `can_view_review_queue`
+- [x] Both decisions go through the confirmation step, and a decision is final: the page 403s once decided, and `decide()` re-checks inside the transaction so two reviewers racing get one review and a "someone else reviewed this first" message
+- [x] The review changes only the update's `status` — never its content (asserted)
+- [x] Employee sees the comment on the task timeline and on **Sent back to you** (`reviews:sent_back`), linked from the dashboard; answering with a newer submitted update clears it from the count
+- [x] Manager marks task `DONE` — the existing, confirmed status action; approval never does it
+- [x] Tests — 31 in `test_reviews.py`: self-review, empty comment, progress propagation (with and without subtasks), double review and the race, scoping, filters, the full loop
 
-**Done when:** a full loop runs: assign → work → update → review → changes → re-update → approve → done.
+**Done when:** ✅ a full loop runs: assign → work → update → review → changes → re-update → approve → done (`test_the_full_loop`). 768 tests; `policy.py` 100%. Live queue updates move to Phase 8 (SSE).
 
 ---
 

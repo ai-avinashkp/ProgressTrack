@@ -14,15 +14,14 @@
     <div class="stat">{{ attention.in_review }}</div><div class="stat-label">Ready for review</div>
   </a>
   {% if user.is_employee %}
-    <div class="card{% if attention.changes_requested %} attn{% endif %}">
+    <a class="card stat-link{% if attention.changes_requested %} attn{% endif %}" href="{% url 'reviews:sent_back' %}">
       <div class="stat">{{ attention.changes_requested }}</div>
       <div class="stat-label">Updates sent back to you</div>
-    </div>
+    </a>
   {% else %}
-    <div class="card{% if review_queue %} attn{% endif %}">
+    <a class="card stat-link{% if review_queue %} attn{% endif %}" href="{% url 'reviews:queue' %}">
       <div class="stat">{{ review_queue }}</div>
       <div class="stat-label">Updates to review</div>
-      <p class="help m-0">The review screen arrives in Phase 7.</p>
-    </div>
+    </a>
   {% endif %}
 </div>
