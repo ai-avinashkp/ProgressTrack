@@ -24,6 +24,8 @@ class Verb(models.TextChoices):
     UPDATE_APPROVED = "UPDATE_APPROVED", "Update approved"
     CHANGES_REQUESTED = "CHANGES_REQUESTED", "Changes requested"
     TASK_ASSIGNED = "TASK_ASSIGNED", "Task assigned"
+    TASK_OVERDUE = "TASK_OVERDUE", "Overdue"
+    UPDATE_REMINDER = "UPDATE_REMINDER", "Update reminder"
 
 
 class NotificationQuerySet(models.QuerySet):
@@ -55,6 +57,12 @@ class Notification(UUIDModel):
     target_id = models.CharField(max_length=64)
     target = GenericForeignKey("target_type", "target_id")
 
+    # Distinguishes repeats of the same kind of event about the same thing: the
+    # due date an overdue alert was for, the day a reminder's quiet spell began.
+    # Empty for one-off events. Part of the uniqueness, so a scheduled job that
+    # runs hourly still notifies once per occurrence.
+    dedupe_key = models.CharField(max_length=64, blank=True, default="")
+
     # Written by the server when the notification is created: a one-line
     # summary and an internal path (always reverse()d, never client input).
     message = models.CharField(max_length=255)
@@ -71,7 +79,7 @@ class Notification(UUIDModel):
         constraints = [
             # One notification per event per person: a redelivered job is a no-op.
             models.UniqueConstraint(
-                fields=["recipient", "verb", "target_type", "target_id"],
+                fields=["recipient", "verb", "target_type", "target_id", "dedupe_key"],
                 name="one_notification_per_event",
             ),
         ]

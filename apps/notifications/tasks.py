@@ -5,11 +5,23 @@ worker always finds the row. Each re-reads current state: if the update was
 withdrawn or the assignment ended before the job ran, nobody is told.
 """
 
-from celery import shared_task
-from django.urls import reverse
+from datetime import datetime, time, timedelta
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from celery import shared_task
+from django.conf import settings
+from django.core.cache import cache
+from django.template.loader import render_to_string
+from django.urls import reverse
+from django.utils.timezone import now
+
+from apps.accounts.models import Role, User
+from apps.core import policy
+from apps.core.tasks import send_email
+from apps.projects.models import Project
 from apps.reviews.models import ReviewDecision, UpdateReview
-from apps.tasks.models import TaskAssignment, TaskUpdate, UpdateStatus
+from apps.reviews.services import review_queue
+from apps.tasks.models import CLOSED_STATUSES, Task, TaskAssignment, TaskUpdate, UpdateStatus
 
 from .models import Verb
 from .services import notify, reviewers_for
@@ -98,3 +110,73 @@ def notify_assignee(self, assignment_id):
             )
         )
     )
+
+
+# ---------------------------------------------------------------------------
+# Scheduled (Celery beat)
+# ---------------------------------------------------------------------------
+
+
+def _digest_for(user, local_now):
+    """What a manager missed yesterday, in their own timezone. None if nothing."""
+    tz = local_now.tzinfo
+    start = datetime.combine(local_now.date() - timedelta(days=1), time.min, tzinfo=tz)
+    end = start + timedelta(days=1)
+    queue = review_queue(user)
+    submitted = list(
+        queue.filter(submitted_at__gte=start, submitted_at__lt=end).select_related("author", "task")
+    )
+    waiting = queue.count()
+    overdue = (
+        Task.objects.visible_to(user)
+        .filter(project__in=_managed_projects(user), due_date__lt=local_now.date())
+        .exclude(status__in=CLOSED_STATUSES)
+        .count()
+    )
+    if not (submitted or waiting or overdue):
+        return None
+    return {
+        "user": user,
+        "day": start.date(),
+        "submitted": submitted,
+        "waiting": waiting,
+        "overdue": overdue,
+        "queue_url": f"{settings.SITE_URL}{reverse('reviews:queue')}",
+    }
+
+
+def _managed_projects(user):
+    return [p.pk for p in Project.objects.visible_to(user) if policy.manages_project(user, p)]
+
+
+@shared_task(ignore_result=True)
+def daily_digest():
+    """Hourly; emails each manager and director at DIGEST_HOUR in *their* timezone.
+
+    Running every hour and choosing by local time is what makes "08:00" mean
+    08:00 for everyone. Once per person per local day (cache-held marker), and
+    nothing is sent on a day with nothing to say.
+    """
+    sent = 0
+    people = User.objects.filter(
+        role__in=[Role.MANAGER, Role.DIRECTOR], is_active=True, email_verified_at__isnull=False
+    )
+    for user in people:
+        try:
+            local_now = now().astimezone(ZoneInfo(user.timezone))
+        except (ZoneInfoNotFoundError, ValueError):
+            local_now = now()
+        if local_now.hour != settings.DIGEST_HOUR:
+            continue
+        marker = f"digest:{user.pk}:{local_now.date().isoformat()}"
+        if not cache.add(marker, 1, 2 * 24 * 60 * 60):
+            continue
+        context = _digest_for(user, local_now)
+        if context is None:
+            continue
+        body = render_to_string("notifications/digest.txt", context)
+        send_email.delay(
+            f"ProgressTrack: your summary for {context['day']:%a %d %b}", body, user.email
+        )
+        sent += 1
+    return sent

@@ -45,3 +45,6 @@ desktop.ini
 CLAUDE.md
 # Test uploads (tests use a temporary MEDIA_ROOT; this is a safety net)
 /tests/_media/
+
+# Celery beat bookkeeping (shelve may add .db / .dat / .dir)
+/celerybeat-schedule*

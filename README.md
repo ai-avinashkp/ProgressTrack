@@ -140,7 +140,7 @@ That's where the emails get printed:
 
 ```bash
 uv run celery -A config worker -l info
-uv run celery -A config beat -l info      # scheduled jobs (arriving later in Phase 8)
+uv run celery -A config beat -l info      # scheduled jobs: overdue alerts, digest, reminders, cleanup
 ```
 
 To run without a worker, set `CELERY_EAGER=True` in `.env` and jobs run inline, printing to the

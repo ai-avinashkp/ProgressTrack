@@ -1,0 +1,14 @@
+{% autoescape off %}Good morning {{ user.full_name }},
+
+Here's {{ day|date:"l j F" }} on the work you manage.
+{% if submitted %}
+Updates submitted ({{ submitted|length }}):
+{% for update in submitted %}  - {{ update.author.full_name }} on "{{ update.task.title }}" ({{ update.progress_percent }}%)
+{% endfor %}{% endif %}
+Waiting for your review: {{ waiting }}
+Overdue tasks on your projects: {{ overdue }}
+
+Review queue: {{ queue_url }}
+
+You get this summary each morning there's something in it.
+{% endautoescape %}

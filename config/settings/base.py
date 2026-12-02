@@ -7,6 +7,7 @@ selected via DJANGO_SETTINGS_MODULE.
 from pathlib import Path
 
 import environ
+from celery.schedules import crontab
 
 # config/settings/base.py -> config/settings -> config -> repo root
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -179,6 +180,34 @@ CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 CELERY_TASK_TIME_LIMIT = 300
 CELERY_TASK_SOFT_TIME_LIMIT = 240
 
+# Beat. Every job is idempotent, so a run repeated after a restart is harmless.
+# Times are UTC (CELERY_TIMEZONE); the digest runs hourly and picks recipients
+# whose *local* hour is DIGEST_HOUR.
+CELERY_BEAT_SCHEDULE = {
+    "sweep-overdue-tasks": {
+        "task": "apps.tasks.tasks.sweep_overdue_tasks",
+        "schedule": crontab(minute=5),
+    },
+    "daily-digest": {
+        "task": "apps.notifications.tasks.daily_digest",
+        "schedule": crontab(minute=0),
+    },
+    "stale-update-reminder": {
+        "task": "apps.tasks.tasks.stale_update_reminder",
+        "schedule": crontab(minute=30, hour=9),
+    },
+    "purge-expired-tokens": {
+        "task": "apps.accounts.tasks.purge_expired_tokens",
+        "schedule": crontab(minute=15, hour=3),
+    },
+    "cleanup-orphan-media": {
+        "task": "apps.tasks.tasks.cleanup_orphan_media",
+        "schedule": crontab(minute=45, hour=3, day_of_week="sun"),
+    },
+}
+# Beat's last-run bookkeeping (a shelve file; gitignored). Losing it is harmless.
+CELERY_BEAT_SCHEDULE_FILENAME = str(BASE_DIR / "celerybeat-schedule")
+
 CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.redis.RedisCache",
@@ -219,6 +248,16 @@ EMAIL_VERIFICATION_TOKEN_HOURS = 24
 PASSWORD_RESET_TOKEN_HOURS = 1
 LOGIN_FAILURE_LIMIT = 5
 LOGIN_FAILURE_WINDOW_SECONDS = 15 * 60
+
+# Scheduled jobs (CELERY_BEAT_SCHEDULE).
+#: Days without an update on an in-progress task before its holder is reminded.
+STALE_UPDATE_DAYS = env.int("STALE_UPDATE_DAYS", default=3)
+#: Local hour (0-23, recipient's timezone) the manager digest goes out.
+DIGEST_HOUR = env.int("DIGEST_HOUR", default=8)
+#: Used/expired auth tokens are kept this long, for investigating a bad reset.
+TOKEN_RETENTION_DAYS = 7
+#: Unreferenced screenshot files younger than this are left alone (upload in flight).
+ORPHAN_MEDIA_GRACE_HOURS = 24
 
 
 # ---------------------------------------------------------------------------

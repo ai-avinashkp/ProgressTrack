@@ -17,7 +17,7 @@ from apps.core.tasks import send_email
 from .models import Notification
 
 
-def notify(recipient, verb, target, *, message, link, actor=None):
+def notify(recipient, verb, target, *, message, link, actor=None, dedupe_key=""):
     """Record one notification and email it. Returns it, or None if it already
     existed or the recipient can't receive it (inactive, unverified, or the actor)."""
     if recipient is None or not (recipient.is_active and recipient.is_email_verified):
@@ -33,6 +33,7 @@ def notify(recipient, verb, target, *, message, link, actor=None):
                 verb=verb,
                 target_type=ContentType.objects.get_for_model(target),
                 target_id=str(target.pk),
+                dedupe_key=dedupe_key,
                 message=message[:255],
                 link=link,
             )
