@@ -25,7 +25,7 @@ from apps.projects.models import Project, ProjectAssignment
 from apps.projects.progress import weighted_percent_by_project
 from apps.tasks.models import CLOSED_STATUSES, Task, TaskStatus
 
-from . import exports, reports
+from . import exports, reports, search
 from . import services as dashboard
 
 
@@ -194,3 +194,21 @@ def export_updates(request):
     # Evidence about people: never kept by a shared cache.
     response["Cache-Control"] = "private, no-store"
     return response
+
+
+@login_required
+@require_http_methods(["GET"])
+def search_page(request):
+    query = (request.GET.get("q") or "").strip()[:200]
+    results = search.search(request.user, query)
+    return render(
+        request,
+        "dashboard/search.html",
+        {
+            "query": query,
+            "results": results,
+            "too_short": bool(query) and results is None,
+            "min_length": search.MIN_LENGTH,
+            "per_group": search.PER_GROUP,
+        },
+    )

@@ -33,6 +33,10 @@ projects lead to their tasks, with breadcrumbs back up (partials/_breadcrumbs).
       {# Hidden until theme.js runs: without JS the OS preference still applies. #}
       <button type="button" id="theme-toggle" class="theme-toggle" hidden>Theme</button>
       {% if user.is_authenticated %}
+        <form method="get" action="{% url 'dashboard:search' %}" role="search" class="header-search">
+          <label class="sr-only" for="site-search">Search</label>
+          <input id="site-search" type="search" name="q" placeholder="Search">
+        </form>
         {% can "view_users" user as show_people %}
         {% if show_people %}<a href="{% url 'accounts:user_list' %}">People</a>{% endif %}
         <a class="bell" href="{% url 'notifications:list' %}"{% if unread_notifications %} aria-label="Notifications, {{ unread_notifications }} unread"{% endif %}>Notifications{% if unread_notifications %}<span class="badge" aria-hidden="true">{% if unread_notifications > 99 %}99+{% else %}{{ unread_notifications }}{% endif %}</span>{% endif %}</a>

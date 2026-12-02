@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% load text_tags %}
+{% block title %}{% if query %}Search: {{ query }}{% else %}Search{% endif %}{% endblock %}
+
+{% block content %}
+  <h1>Search</h1>
+  <form method="get" action="{% url 'dashboard:search' %}" role="search" class="toolbar">
+    <label class="sr-only" for="search-q">Search projects, tasks and updates</label>
+    <input id="search-q" type="search" name="q" value="{{ query }}" placeholder="Projects, tasks, updates" autofocus>
+    <button type="submit">Search</button>
+  </form>
+
+  {% if too_short %}
+    {% include "partials/_empty.html" with title="Type a little more." body="Search needs at least two characters." %}
+  {% elif results %}
+    <p class="help">Only what you can open is searched. Every word has to match.</p>
+
+    <section class="mb-3">
+      <h2>Projects <span class="muted small">({{ results.projects.total }})</span></h2>
+      {% for p in results.projects.rows %}
+        <article class="card mb-1">
+          <a href="{% url 'projects:detail' p.pk %}"><strong>{{ p.name }}</strong></a>
+          <span class="muted small">{{ p.code }} &middot; {{ p.owner.full_name }}</span>
+          {% if p.description_html %}<p class="muted small m-0">{{ p.description_html|as_text|truncatewords:30 }}</p>{% endif %}
+        </article>
+      {% empty %}
+        <p class="muted">No projects match.</p>
+      {% endfor %}
+    </section>
+
+    <section class="mb-3">
+      <h2>Tasks <span class="muted small">({{ results.tasks.total }})</span></h2>
+      {% for t in results.tasks.rows %}
+        <article class="card mb-1">
+          <a href="{% url 'tasks:detail' t.pk %}"><strong>{{ t.title }}</strong></a>
+          <span class="pill">{{ t.get_status_display }}</span>
+          <span class="muted small">{{ t.project.code }}</span>
+          {% if t.description_html %}<p class="muted small m-0">{{ t.description_html|as_text|truncatewords:30 }}</p>{% endif %}
+        </article>
+      {% empty %}
+        <p class="muted">No tasks match.</p>
+      {% endfor %}
+    </section>
+
+    <section class="mb-3">
+      <h2>Updates <span class="muted small">({{ results.updates.total }})</span></h2>
+      {% for u in results.updates.rows %}
+        <article class="card mb-1">
+          <a href="{% url 'tasks:update_detail' u.pk %}"><strong>{{ u.author.full_name }}</strong> on {{ u.task.title }}</a>
+          <span class="muted small">{{ u.task.project.code }} &middot; {{ u.submitted_at|date:"d M Y" }}</span>
+          <p class="muted small m-0">{{ u.body_html|as_text|truncatewords:30 }}</p>
+        </article>
+      {% empty %}
+        <p class="muted">No updates match.</p>
+      {% endfor %}
+    </section>
+
+    {% if results.projects.total > per_group or results.tasks.total > per_group or results.updates.total > per_group %}
+      <p class="help">Showing up to {{ per_group }} of each. Add a word to narrow it down.</p>
+    {% endif %}
+  {% endif %}
+{% endblock %}

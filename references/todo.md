@@ -462,7 +462,7 @@ Redis can be wired earlier for caching; the worker lands here.
 - [x] Team workload — the dashboard's workload table, over the same people
 - [x] Needs a look — overdue (days late, holders), waiting on something (reason, note, longest first), gone quiet (same rule as the reminder job). Lists capped at 50 with the total shown; fixed query count as the team grows (asserted)
 - [x] **Step 3** — CSV export of updates (`policy.can_export_updates`; `apps/dashboard/exports.py`), from the reports page for 7 / 30 / 90 / 365 days. Exactly what the exporter can open, never drafts; Markdown exported as the plain words; review decision, reviewer and comment included. **Formula injection defused** (cells starting `= + - @` tab CR get a `'`). Streamed (`iterator`), UTF-8 with BOM for Excel, `no-store`, and audited (`UPDATES_EXPORTED`, with period and row count)
-- [ ] Global search across projects / tasks / updates, scoped by `visible_to`
+- [x] **Step 4** — Global search (`apps/dashboard/search.py`, `/search/`, box in the header): projects, tasks, updates, each from `visible_to(viewer)`; drafts never. Every word must match (AND across words, OR across fields), case-insensitive, `%`/`_` literal. Snippets come from the sanitized `*_html` via `as_text` (tags stripped, entities decoded, escaped exactly once — plain `striptags` double-escaped `&`). A test opens every result as the person who found it and expects 200
 - [ ] Pagination everywhere; `select_related` / `prefetch_related` audit
 - [ ] N+1 sweep with `django-debug-toolbar`; add the DB indexes it points at
 - [ ] Custom 403 / 404 / 500 pages
