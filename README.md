@@ -75,9 +75,12 @@ A few decisions I'd point at if you're reading the code:
 - **Security details I cared about**: sign-in lockout (5 failures in 15 minutes, per email *and* per
   IP, identical for addresses that don't exist), no open redirects, single-use hashed tokens,
   soft deletes that an admin can restore, and an append-only audit log.
-- **Live updates will use Server-Sent Events, not polling** — I worked out that at 10,000 concurrent
-  users polling every 20 seconds is ~500 requests a second of "nothing changed", while SSE costs
-  nothing while idle. The reasoning is in
+- **Live updates use Server-Sent Events, not polling.** I worked out that at 10,000 concurrent users,
+  polling every 20 seconds is ~500 requests a second of "nothing changed", while an idle SSE
+  connection costs almost nothing. Then I measured it: the first version, a normal Django view,
+  quietly held one thread per open tab (1,001 threads for 1,000 tabs), so the stream became a small
+  ASGI app that still uses Django's own session check. One process now holds 5,000 idle streams at
+  ~21 KB each, on 21 threads and a single Redis connection. Details and numbers in
   [architecture.md §5.5.1](references/architecture.md#551-live-delivery--server-sent-events-decided-2026-11-20).
 
 The full design — data model, permission layers, every assignment rule — is in
@@ -145,6 +148,15 @@ uv run celery -A config beat -l info      # scheduled jobs: overdue alerts, dige
 
 To run without a worker, set `CELERY_EAGER=True` in `.env` and jobs run inline, printing to the
 `runserver` terminal instead.
+
+For live updates (the notification badge, toasts, and a review queue that fills in by itself),
+serve the site with uvicorn instead of `runserver`:
+
+```bash
+DJANGO_SETTINGS_MODULE=config.settings.dev uv run uvicorn config.asgi:application --reload
+```
+
+Under `runserver` everything still works; the badge just refreshes every 60 seconds instead.
 
 ### Tests and checks
 

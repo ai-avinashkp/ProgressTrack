@@ -31,4 +31,6 @@ Downloaded 2026-11-20; version strings checked inside each file (`version:"2.0.4
 
 ## Not vendored (yet)
 
-- htmx SSE extension — Phase 8 (live delivery, architecture.md §5.5.1).
+- htmx SSE extension — **decided against** in Phase 8: `static/js/live.js` uses the browser's own
+  `EventSource` (events carry no HTML), which also owns the polling fallback. See
+  architecture.md §5.5.1, "As built".

@@ -23,6 +23,9 @@ CELERY_TASK_EAGER_PROPAGATES = True
 CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
 SESSION_ENGINE = "django.contrib.sessions.backends.db"
 
+# No Redis pub/sub in tests; live.publish is exercised with a fake client.
+LIVE_EVENTS_ENABLED = False
+
 EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
 
 # Argon2 is deliberately slow. Tests create hundreds of users; MD5 makes the

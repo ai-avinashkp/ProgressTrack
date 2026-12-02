@@ -125,9 +125,11 @@ def submit(update, actor, request=None):
         hours=str(update.hours_spent),
         is_regression=update.is_regression,
     )
+    from apps.notifications.services import queue_changed
     from apps.notifications.tasks import notify_reviewers
 
     transaction.on_commit(lambda: notify_reviewers.delay(str(update.pk)))
+    transaction.on_commit(lambda: queue_changed(update))
     return update
 
 

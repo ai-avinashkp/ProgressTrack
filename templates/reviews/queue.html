@@ -9,11 +9,15 @@
     nobody approves their own work.
   </p>
 
-  {% comment %} Plain GET form; HTMX swaps only the rows and keeps the URL shareable. {% endcomment %}
+  {% comment %}
+    Plain GET form; HTMX swaps only the rows and keeps the URL shareable. It also
+    refetches on `pt:queue` — static/js/live.js fires that when the server says
+    the queue changed, so new submissions appear without a reload.
+  {% endcomment %}
   <div class="toolbar">
     <form method="get" action="{% url 'reviews:queue' %}" role="search"
           hx-get="{% url 'reviews:queue' %}" hx-target="#queue" hx-push-url="true"
-          hx-trigger="input changed delay:300ms from:input[name=q], change"
+          hx-trigger="input changed delay:300ms from:input[name=q], change, pt:queue from:body"
           hx-indicator="#queue">
       <label class="sr-only" for="{{ filters.q.id_for_label }}">Search</label>{{ filters.q }}
       <label class="sr-only" for="{{ filters.project.id_for_label }}">Project</label>{{ filters.project }}

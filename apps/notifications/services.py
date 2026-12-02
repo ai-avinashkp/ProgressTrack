@@ -14,6 +14,7 @@ from django.utils.timezone import now
 from apps.core import policy
 from apps.core.tasks import send_email
 
+from .live import event_id_for, publish
 from .models import Notification
 
 
@@ -47,7 +48,23 @@ def notify(recipient, verb, target, *, message, link, actor=None, dedupe_key="")
     send_email.delay(f"ProgressTrack: {notification.message}", body, recipient.email)
     notification.emailed_at = now()
     notification.save(update_fields=["emailed_at"])
+
+    # Write first, then publish: the row is the record, the event a nudge.
+    transaction.on_commit(lambda: _push(notification))
     return notification
+
+
+def _push(notification):
+    publish(
+        [notification.recipient_id],
+        "notification",
+        {
+            "message": notification.message,
+            "link": notification.link,
+            "unread": unread_count(notification.recipient),
+        },
+        event_id=event_id_for(notification),
+    )
 
 
 def reviewers_for(update):
@@ -74,3 +91,32 @@ def unread_count(user):
 
 def mark_read(queryset):
     return queryset.unread().update(read_at=now())
+
+
+def queue_watchers(project):
+    """Everyone whose review queue includes this project's updates: the owner,
+    the directors above them, and administrators — exactly those
+    policy.manages_project allows, and who can review at all."""
+    from apps.accounts.models import Role, User
+
+    candidates = {}
+    person = project.owner
+    while person is not None and person.pk not in candidates:
+        candidates[person.pk] = person
+        person = person.manager
+    for admin in User.objects.filter(role=Role.ADMIN, is_active=True):
+        candidates.setdefault(admin.pk, admin)
+    return [
+        p
+        for p in candidates.values()
+        if policy.can_view_review_queue(p) and policy.manages_project(p, project)
+    ]
+
+
+def queue_changed(update):
+    """Tell the queue's watchers to refetch it. Carries no data — the queue page
+    reloads through its own policy-checked view."""
+    if not settings.LIVE_EVENTS_ENABLED:
+        return 0
+    watchers = [p.pk for p in queue_watchers(update.task.project) if p.pk != update.author_id]
+    return publish(watchers, "queue")

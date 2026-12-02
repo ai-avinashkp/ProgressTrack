@@ -290,6 +290,36 @@ How it must be built (Phase 8):
 - **Client**: HTMX's SSE extension, vendored like the rest (no Node). EventSource reconnects on
   its own; if SSE is blocked entirely, the bell falls back to a slow (60 s) poll.
 
+**As built (Phase 8 step 4, 2026-12-02)** — `apps/notifications/live.py` (publish + per-process hub)
+and `stream.py` (the stream), two deliberate departures from the plan above:
+
+- **Not a Django view.** Django's ASGI handler runs each request in a thread-sensitive context:
+  the first sync call (any classic middleware) gets the request its own OS thread until the
+  response ends. As a view, 1,000 open streams held **1,001 threads**. `config/asgi.py` therefore
+  routes `/events/` to a small ASGI app ahead of Django. Authentication is still Django's code
+  (session store + `auth.get_user`, session-hash check included), run on the shared pool, which
+  then gives its DB connection back. Host is checked against `ALLOWED_HOSTS`; GET only. A
+  disconnect ends the stream immediately, not at the next heartbeat.
+- **No HTMX SSE extension.** `static/js/live.js` (plain `EventSource`, ~150 lines) — events
+  carry no HTML, only the recipient's own notification text/link/unread count, or a bare
+  `queue` nudge that makes the queue page refetch through its normal view. Owning the client
+  also gives the polling fallback (`/events/poll/`, 60 s) for free.
+
+Streams are closed every `LIVE_MAX_STREAM_SECONDS` (30 min) and re-authenticated by EventSource
+reconnecting, which is how a deactivated account loses its stream without a per-heartbeat
+query. Under runserver (WSGI) `/events/` answers 204 and the page polls.
+
+Measured on the dev machine (one uvicorn process, `DEBUG` off, idle streams held 30 s):
+
+| | Django view (first cut) | ASGI app (shipped) |
+|---|---|---|
+| 2,000 streams: RSS per connection | ~360 KB | **~41 KB** |
+| threads in the process | one per stream | **21, fixed** |
+| 5,000 streams: RSS per connection | — | **~21 KB** (241 MB total) |
+| idle CPU, 5,000 streams, 30 s | — | 2.2 s (one heartbeat round) |
+| Redis connections for pub/sub | 1 | **1** |
+| one publish → all streams | 2,000 in 69 ms | 5,000 in 215 ms |
+
 ### 5.6 Database notes
 
 - **UUID PKs everywhere.** IDs appear in URLs (`/tasks/<uuid>/`); sequential integers leak volume and invite enumeration.

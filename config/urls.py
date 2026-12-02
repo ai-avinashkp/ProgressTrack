@@ -7,6 +7,8 @@ from django.conf import settings
 from django.contrib import admin
 from django.urls import include, path
 
+from apps.notifications import stream
+
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("accounts/", include("apps.accounts.urls")),
@@ -14,6 +16,9 @@ urlpatterns = [
     path("tasks/", include("apps.tasks.urls")),
     path("reviews/", include("apps.reviews.urls")),
     path("notifications/", include("apps.notifications.urls")),
+    # Live delivery: the one async view, and its polling fallback.
+    path("events/", stream.events, name="events"),
+    path("events/poll/", stream.poll, name="events_poll"),
     path("", include("apps.dashboard.urls")),
 ]
 

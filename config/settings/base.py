@@ -217,6 +217,12 @@ CACHES = {
 
 SESSION_ENGINE = "django.contrib.sessions.backends.cached_db"
 
+# Live delivery over SSE (architecture.md §5.5.1). The stream needs an ASGI
+# server (uvicorn); under runserver the page polls every 60 s instead.
+LIVE_EVENTS_ENABLED = env.bool("LIVE_EVENTS_ENABLED", default=True)
+#: Streams are closed and re-authenticated (by EventSource reconnecting) this often.
+LIVE_MAX_STREAM_SECONDS = 30 * 60
+
 
 # ---------------------------------------------------------------------------
 # Email
