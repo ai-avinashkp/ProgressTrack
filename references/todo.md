@@ -457,9 +457,10 @@ Redis can be wired earlier for caching; the worker lands here.
 ## Phase 9 — Reporting & polish
 
 - [x] **Step 1** — Project progress weighted by task estimates (`apps/projects/progress.py`): an unestimated task weighs as the average estimate, no estimates = plain mean, DONE = 100, CANCELLED left out. SQL for project lists (one query), Python for a loaded project; a randomized test holds them equal. The project page says how many tasks were estimated. **Not cached, on purpose**: progress is counted over the tasks the *viewer* may see, so one shared per-project figure would be wrong for employees, and the query is 5 ms for 200 projects × 50 tasks — invalidation risk for no gain. (`rebuild_project_stats` dropped with it.)
-- [ ] Employee productivity view — hours logged, updates posted, approval rate
-- [ ] Team workload view — active tasks and allocation per employee
-- [ ] Overdue / blocked / stale-employee reports
+- [x] **Step 2** — `/reports/` (`apps/dashboard/reports.py`, `policy.can_view_reports`: managers, directors, admins). People = a manager's reports / a director's line / everyone for admins; rows = only what the viewer can open (`visible_to`), and the page says so
+- [x] Productivity per person over 7 / 30 / 90 days — updates, hours logged, approved, sent back, approval rate (a dash, not 0%, when nothing was reviewed), awaiting review, last update; people with no updates still listed
+- [x] Team workload — the dashboard's workload table, over the same people
+- [x] Needs a look — overdue (days late, holders), waiting on something (reason, note, longest first), gone quiet (same rule as the reminder job). Lists capped at 50 with the total shown; fixed query count as the team grows (asserted)
 - [ ] CSV export of updates (`export_updates` permission)
 - [ ] Global search across projects / tasks / updates, scoped by `visible_to`
 - [ ] Pagination everywhere; `select_related` / `prefetch_related` audit

@@ -445,6 +445,12 @@ def can_review_update(user, update):
     return manages_project(user, update.task.project)
 
 
+def can_view_reports(user):
+    """Team reports — managers, directors, administrators. Which people and rows
+    each sees is narrowed in dashboard/reports.py (their team; visible_to)."""
+    return is_manager(user) or is_director(user) or is_administrator(user)
+
+
 def can_view_notification(user, notification):
     """Your own, and only your own — administrators included. A notification
     names work and people; it is addressed to one person."""

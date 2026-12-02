@@ -6,6 +6,7 @@ task. The nav bar no longer carries Projects / My tasks links — this page is
 both. The full Phase 5 dashboard (review queue, workload) builds on it.
 """
 
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Q
 from django.shortcuts import render
@@ -15,11 +16,13 @@ from apps.accounts.models import Role, User
 from apps.accounts.services import vacancies
 from apps.core import policy
 from apps.core.htmx import is_htmx
+from apps.core.mixins import policy_required
 from apps.projects.forms import AssignmentSearchForm
 from apps.projects.models import Project, ProjectAssignment
 from apps.projects.progress import weighted_percent_by_project
 from apps.tasks.models import CLOSED_STATUSES, Task, TaskStatus
 
+from . import reports
 from . import services as dashboard
 
 
@@ -72,6 +75,7 @@ def home(request):
         "search": search,
         "searching": bool(request.GET),
         "can_create": policy.can_create_project(user),
+        "can_view_reports": policy.can_view_reports(user),
     }
 
     if is_htmx(request):
@@ -127,3 +131,32 @@ def home(request):
         )
 
     return render(request, "dashboard/home.html", context)
+
+
+@login_required
+@policy_required(policy.can_view_reports)
+@require_http_methods(["GET"])
+def report_page(request):
+    user = request.user
+    try:
+        days = int(request.GET.get("days", reports.DEFAULT_PERIOD))
+    except ValueError:
+        days = reports.DEFAULT_PERIOD
+    if days not in reports.PERIODS:
+        days = reports.DEFAULT_PERIOD
+
+    people = reports.report_people(user)
+    return render(
+        request,
+        "dashboard/reports.html",
+        {
+            "days": days,
+            "periods": reports.PERIODS,
+            "productivity": reports.productivity(user, people, days),
+            "workload": dashboard.workload(people),
+            "overdue": reports.overdue_tasks(user),
+            "waits": reports.open_waits(user),
+            "quiet": reports.gone_quiet(user, people),
+            "stale_days": settings.STALE_UPDATE_DAYS,
+        },
+    )

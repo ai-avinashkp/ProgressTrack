@@ -20,7 +20,10 @@
         {% else %}Projects you own, plus your reports'.{% endif %}
       </p>
     </div>
-    {% if can_create %}<a class="btn" href="{% url 'projects:create' %}">New project</a>{% endif %}
+    <div class="row">
+      {% if can_view_reports %}<a class="btn ghost" href="{% url 'dashboard:reports' %}">Reports</a>{% endif %}
+      {% if can_create %}<a class="btn" href="{% url 'projects:create' %}">New project</a>{% endif %}
+    </div>
   </div>
 
   {% if rows or searching %}

@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block title %}Reports{% endblock %}
+{% block main_class %}wide{% endblock %}
+
+{% block content %}
+  <div class="spread mb-2">
+    <div>
+      <h1>Reports</h1>
+      <p class="sub m-0">
+        {% if user.is_director %}Everyone down your line.{% elif user.is_administrator %}Everyone.{% else %}Your direct reports.{% endif %}
+        Counted over the updates and tasks you can open, so work on projects you can't see isn't in these figures.
+      </p>
+    </div>
+    <a class="btn ghost" href="{% url 'dashboard:home' %}">Back to projects</a>
+  </div>
+
+  <section class="mb-3">
+    <div class="spread center">
+      <h2 class="m-0">Updates and reviews</h2>
+      <nav class="row" aria-label="Period">
+        {% for p in periods %}
+          {% if p == days %}
+            <span class="pill" aria-current="true">Last {{ p }} days</span>
+          {% else %}
+            <a class="btn ghost" href="?days={{ p }}">Last {{ p }} days</a>
+          {% endif %}
+        {% endfor %}
+      </nav>
+    </div>
+    <div class="table-scroll mt-1">
+      <table class="list">
+        <thead>
+          <tr><th>Person</th><th>Updates</th><th>Hours logged</th><th>Approved</th><th>Sent back</th>
+              <th>Approval rate</th><th>Awaiting review</th><th>Last update</th></tr>
+        </thead>
+        <tbody>
+          {% for row in productivity %}
+            <tr>
+              <td>{{ row.person.full_name }}<br><span class="muted small">{{ row.person.get_role_display }}</span></td>
+              <td>{{ row.updates }}</td>
+              <td>{{ row.hours|floatformat:"-1" }}</td>
+              <td>{{ row.approved }}</td>
+              <td>{% if row.sent_back %}<span class="pill warn">{{ row.sent_back }}</span>{% else %}0{% endif %}</td>
+              <td>{% if row.approval_rate is None %}<span class="muted">&mdash;</span>{% else %}{{ row.approval_rate }}%{% endif %}</td>
+              <td>{{ row.waiting }}</td>
+              <td class="muted nowrap">{% if row.last_update %}{{ row.last_update|timesince }} ago{% else %}never{% endif %}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="8" class="muted">Nobody reports to you yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="help">
+      Approval rate is approved out of reviewed, within the period. A dash means nothing was reviewed &mdash;
+      not a bad rate. Hours are what people logged on their updates.
+    </p>
+  </section>
+
+  {% include "dashboard/_workload.html" %}
+
+  <h2 class="mt-3">Needs a look</h2>
+
+  <section class="mb-3">
+    <h3>Overdue <span class="muted small">({{ overdue.total }})</span></h3>
+    {% if overdue.rows %}
+      <div class="table-scroll">
+        <table class="list">
+          <thead><tr><th>Task</th><th>Held by</th><th>Status</th><th>Late by</th></tr></thead>
+          <tbody>
+            {% for row in overdue.rows %}
+              <tr>
+                <td><a href="{% url 'tasks:detail' row.task.pk %}">{{ row.task.title }}</a><br>
+                    <span class="muted small">{{ row.task.project.code }}</span></td>
+                <td>{% for p in row.holders %}{{ p.full_name }}{% if not forloop.last %}, {% endif %}{% empty %}<span class="muted">Nobody</span>{% endfor %}</td>
+                <td><span class="pill">{{ row.task.get_status_display }}</span></td>
+                <td><span class="pill warn">{{ row.days }} day{{ row.days|pluralize }}</span></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if overdue.total > overdue.rows|length %}<p class="help">Showing the {{ overdue.rows|length }} latest-running of {{ overdue.total }}.</p>{% endif %}
+    {% else %}
+      {% include "partials/_empty.html" with title="Nothing overdue." %}
+    {% endif %}
+  </section>
+
+  <section class="mb-3">
+    <h3>Waiting on something <span class="muted small">({{ waits.total }})</span></h3>
+    {% if waits.rows %}
+      <div class="table-scroll">
+        <table class="list">
+          <thead><tr><th>Task</th><th>Waiting on</th><th>Raised by</th><th>For</th></tr></thead>
+          <tbody>
+            {% for row in waits.rows %}
+              <tr>
+                <td><a href="{% url 'tasks:detail' row.block.task.pk %}">{{ row.block.task.title }}</a><br>
+                    <span class="muted small">{{ row.block.task.project.code }}</span></td>
+                <td>{{ row.block.get_reason_display }}<br><span class="muted small">{{ row.block.note }}</span></td>
+                <td>{{ row.block.raised_by.full_name }}</td>
+                <td class="nowrap">{% if row.days %}{{ row.days }} day{{ row.days|pluralize }}{% else %}today{% endif %}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if waits.total > waits.rows|length %}<p class="help">Showing the {{ waits.rows|length }} longest waits of {{ waits.total }}.</p>{% endif %}
+    {% else %}
+      {% include "partials/_empty.html" with title="Nothing is waiting." %}
+    {% endif %}
+  </section>
+
+  <section class="mb-3">
+    <h3>Gone quiet <span class="muted small">({{ quiet.total }})</span></h3>
+    <p class="help mt-0">Work in progress with no update from its holder for {{ stale_days }}+ days. They also get a reminder.</p>
+    {% if quiet.rows %}
+      <div class="table-scroll">
+        <table class="list">
+          <thead><tr><th>Person</th><th>Task</th><th>Quiet for</th></tr></thead>
+          <tbody>
+            {% for row in quiet.rows %}
+              <tr>
+                <td>{{ row.assignment.employee.full_name }}</td>
+                <td><a href="{% url 'tasks:detail' row.assignment.task.pk %}">{{ row.assignment.task.title }}</a><br>
+                    <span class="muted small">{{ row.assignment.task.project.code }}</span></td>
+                <td><span class="pill warn">{{ row.days }} days</span></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      {% include "partials/_empty.html" with title="Nobody has gone quiet." %}
+    {% endif %}
+  </section>
+{% endblock %}
