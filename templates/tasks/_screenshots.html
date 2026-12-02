@@ -3,15 +3,18 @@ A screenshot gallery with a lightbox (component "lightbox" in static/js/componen
 
     {% include "tasks/_screenshots.html" with shots=update.screenshots.all removable=True %}
 
-Every image URL is tasks:screenshot — the permission-checked view. Without JS
-each thumbnail is a plain link that opens the full image.
+Every image URL is a permission-checked view: the grid loads tasks:screenshot_thumb
+(the worker-made thumbnail, or the full image until it exists), the lightbox and
+the no-JS link open tasks:screenshot.
+Without JS each thumbnail is a plain link to the full image.
 {% endcomment %}
 {% if shots %}
   <div class="gallery" x-data="lightbox">
     {% for shot in shots %}
       <figure class="shot">
         <a href="{% url 'tasks:screenshot' shot.pk %}" @click="show" data-caption="{{ shot.caption }}">
-          <img src="{% url 'tasks:screenshot' shot.pk %}" alt="{{ shot.caption|default:'Screenshot' }}"
+          <img src="{% url 'tasks:screenshot_thumb' shot.pk %}" alt="{{ shot.caption|default:'Screenshot' }}"
+               loading="lazy" width="{{ shot.width|default_if_none:'' }}" height="{{ shot.height|default_if_none:'' }}">|default:'Screenshot' }}"
                loading="lazy" width="{{ shot.width|default_if_none:'' }}" height="{{ shot.height|default_if_none:'' }}">
         </a>
         {% if shot.caption %}<figcaption class="small muted">{{ shot.caption }}</figcaption>{% endif %}

@@ -1,23 +1,21 @@
 """Account side effects: token issue + outbound email.
 
-Kept out of the views so Phase 8 can move the send behind a Celery task by
-changing these functions only.
-
-In dev, EMAIL_BACKEND is the console backend — every message below is printed to
-the runserver terminal in full, which is how verification and reset links are
+Tokens are issued and messages rendered here, in the request; the send itself
+runs on the Celery worker. In dev, EMAIL_BACKEND is the console backend — every
+message is printed in full to the *worker's* terminal (or runserver's, if
+CELERY_TASK_ALWAYS_EAGER is set), which is how verification and reset links are
 retrieved without an SMTP server.
 """
 
 import logging
 
-from django.conf import settings
-from django.core.mail import send_mail
 from django.db import transaction
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils.timezone import now
 
 from apps.core.models import AuditAction, record_audit
+from apps.core.tasks import send_email
 
 from .models import EmailVerificationToken, PasswordResetToken, Profile, Role, User
 
@@ -48,17 +46,16 @@ def _absolute(request, path):
 
 
 def _send(subject, template, context, recipient):
+    """Render here, send from the worker (apps.core.tasks.send_email).
+
+    A slow or unreachable mail server must not hang the request. The body is
+    rendered now, so the worker needs no database and the link carries exactly
+    the token this request issued. Plain text only: the console backend dumps
+    the whole MIME payload, and an HTML alternative buries the link in
+    quoted-printable.
+    """
     body = render_to_string(template, context)
-    # Plain text only. The console backend dumps the entire MIME payload, and a
-    # multipart/alternative message buries the link in quoted-printable HTML —
-    # which defeats the point of a terminal-based backend.
-    send_mail(
-        subject=subject,
-        message=body,
-        from_email=settings.DEFAULT_FROM_EMAIL,
-        recipient_list=[recipient],
-        fail_silently=False,
-    )
+    send_email.delay(subject, body, recipient)
 
 
 def send_verification_email(user, request=None):

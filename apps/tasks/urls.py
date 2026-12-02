@@ -35,6 +35,12 @@ urlpatterns = [
     ),
     path("screenshots/<uuid:pk>/", screenshot_views.screenshot_file, name="screenshot"),
     path(
+        "screenshots/<uuid:pk>/thumb/",
+        screenshot_views.screenshot_file,
+        {"thumb": True},
+        name="screenshot_thumb",
+    ),
+    path(
         "screenshots/<uuid:pk>/remove/",
         screenshot_views.screenshot_remove,
         name="screenshot_remove",

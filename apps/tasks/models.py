@@ -639,7 +639,8 @@ class Screenshot(UUIDModel, TimeStampedModel):
     checksum_sha256 = models.CharField(max_length=64, blank=True, db_index=True)
 
     order = models.PositiveSmallIntegerField(default=0)
-    # False until the Celery task has stripped EXIF and built a thumbnail.
+    # False until tasks.process_screenshot has built the thumbnail. (EXIF is
+    # stripped earlier, in the upload request itself — never left to a queue.)
     is_processed = models.BooleanField(default=False)
 
     class Meta:

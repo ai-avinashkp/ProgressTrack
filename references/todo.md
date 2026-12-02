@@ -435,12 +435,13 @@ Redis can be wired earlier for caching; the worker lands here.
 
 - [x] Native `redis-server` healthy (`redis-cli ping` → `PONG`); logical DBs 0=broker, 1=results, 2=cache
 - [ ] Note the `noeviction` policy (`/etc/redis/redis.conf.d/epp.conf`): the cache errors rather than evicting once the 256mb cap is hit. Handle cache-set failures gracefully, or raise the cap.
-- [ ] `config/celery.py` — app, autodiscovery, `acks_late`, retry/backoff defaults
-- [ ] `CELERY_TASK_ALWAYS_EAGER = True` in `settings/test.py`
-- [ ] Django cache + sessions on Redis db 2
-- [ ] Tasks: `process_screenshot`, `send_templated_email`, `notify_reviewers`, `notify_author`, `send_verification_email`, `rebuild_project_stats`
-- [ ] `process_screenshot`: thumbnail, **EXIF strip** (GPS in a remote worker's screenshot is a real leak), checksum, dimensions, `is_processed`
-- [ ] All tasks take **IDs, not model instances**, and are idempotent
+- [x] `config/celery.py` — app, autodiscovery, `acks_late` + `reject_on_worker_lost`, prefetch 1, time limits
+- [x] `CELERY_TASK_ALWAYS_EAGER = True` in `settings/test.py`; `CELERY_EAGER=True` in `.env` runs jobs inline in dev
+- [x] Django cache + sessions on Redis db 2
+- [x] **Step 1** — `apps.core.tasks.send_email`: every account email (verification, reset, invitation) is rendered in the request and sent from the worker; retried with backoff on SMTP/connection errors; a redelivered job doesn't resend (cache-held digest, released on failure)
+- [x] **Step 1** — `apps.tasks.tasks.process_screenshot`: 480px WebP thumbnail, queued `on_commit`, `is_processed`; galleries load `tasks:screenshot_thumb` (same policy, falls back to the original until ready), the lightbox opens the original. EXIF strip, checksum and dimensions stay in the upload request — a security step never waits on a queue
+- [ ] Tasks still to come: `notify_reviewers`, `notify_author` (step 2), `rebuild_project_stats` (Phase 9 rollup)
+- [x] All tasks so far take **IDs or plain values, not model instances**, and are idempotent — each is run twice in `test_background.py`
 - [ ] Celery Beat schedule: `sweep_overdue_tasks` (hourly), `daily_digest` (08:00 per-tz), `stale_update_reminder` (daily), `purge_expired_tokens` (daily), `cleanup_orphan_media` (weekly)
 - [ ] `Notification` model + in-app bell + unread badge
 - [ ] **Live delivery over SSE** (decided 2026-11-20, lower server load than polling — [architecture.md §5.5.1](architecture.md#551-live-delivery--server-sent-events-decided-2026-11-20)): async `GET /events/` under uvicorn, one Redis pub/sub listener per process, write-then-publish, `Last-Event-ID` catch-up, 25 s heartbeat, 60 s poll fallback. Vendor the HTMX SSE extension. Load-test idle connections before calling it done.

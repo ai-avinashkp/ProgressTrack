@@ -33,6 +33,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from apps.core.models import AuditAction, record_audit
 
 from .models import Screenshot
+from .tasks import process_screenshot
 
 #: Magic bytes → (MIME type, Pillow format, file extension).
 SIGNATURES = [
@@ -130,6 +131,9 @@ def attach(uploaded, actor, *, update=None, subtask=None, caption="", request=No
         shot.image.delete(save=False)
         raise ValidationError("That image is already attached here.") from exc
 
+    # After commit: the worker reads the row, which must exist by then.
+    transaction.on_commit(lambda: process_screenshot.delay(str(shot.pk)))
+
     record_audit(
         AuditAction.SCREENSHOT_ATTACHED,
         actor=actor,
@@ -145,6 +149,8 @@ def attach(uploaded, actor, *, update=None, subtask=None, caption="", request=No
 def remove(shot, actor, request=None):
     task = shot.parent_task
     shot.image.delete(save=False)
+    if shot.thumbnail:
+        shot.thumbnail.delete(save=False)
     shot.delete()
     record_audit(
         AuditAction.SCREENSHOT_REMOVED,

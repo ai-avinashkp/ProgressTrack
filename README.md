@@ -133,14 +133,18 @@ uv run python manage.py runserver      # http://127.0.0.1:8000
 
 The demo accounts and their shared password are printed by `seed_demo` and listed in
 [user.txt](user.txt). It refuses to run with `DEBUG=False`. All email — verification, password reset,
-invitations — is printed to the terminal, so nothing needs an SMTP server.
+invitations — is printed to a terminal, so nothing needs an SMTP server.
 
-Background jobs, once Phase 8 lands:
+Email and screenshot thumbnails are background jobs, so run a worker alongside the web server.
+That's where the emails get printed:
 
 ```bash
 uv run celery -A config worker -l info
-uv run celery -A config beat -l info
+uv run celery -A config beat -l info      # scheduled jobs (arriving later in Phase 8)
 ```
+
+To run without a worker, set `CELERY_EAGER=True` in `.env` and jobs run inline, printing to the
+`runserver` terminal instead.
 
 ### Tests and checks
 

@@ -82,14 +82,21 @@ def attach_to_subtask(request, pk):
 @login_required
 @policy_required(policy.can_view_screenshot, model=Screenshot)
 @require_http_methods(["GET"])
-def screenshot_file(request, shot):
-    """Stream the image to someone allowed to see it."""
+def screenshot_file(request, shot, thumb=False):
+    """Stream the image to someone allowed to see it.
+
+    The thumbnail route falls back to the full image until the worker has made
+    one, so a gallery never shows a broken picture while the job is queued.
+    """
+    use_thumb = thumb and bool(shot.thumbnail)
+    field = shot.thumbnail if use_thumb else shot.image
     try:
-        handle = shot.image.open("rb")
+        handle = field.open("rb")
     except FileNotFoundError as exc:
         raise Http404 from exc
-    extension = shot.image.name.rsplit(".", 1)[-1]
-    response = FileResponse(handle, content_type=shot.content_type or "application/octet-stream")
+    extension = field.name.rsplit(".", 1)[-1]
+    content_type = "image/webp" if use_thumb else shot.content_type
+    response = FileResponse(handle, content_type=content_type or "application/octet-stream")
     response["Content-Disposition"] = f'inline; filename="screenshot-{shot.pk}.{extension}"'
     # Private evidence: browsers may cache it, shared caches may not.
     response["Cache-Control"] = "private, max-age=3600"
