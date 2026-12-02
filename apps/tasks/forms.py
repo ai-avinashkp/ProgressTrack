@@ -13,6 +13,7 @@ from django.utils.timezone import now
 from apps.accounts.models import User
 from apps.core import policy
 from apps.core.markdown import plain_text
+from apps.core.widgets import MarkdownTextarea
 from apps.projects.models import Milestone
 from apps.projects.repos import validate_branch_name
 
@@ -55,7 +56,7 @@ class TaskForm(forms.ModelForm):
             "due_date",
         ]
         widgets = {
-            "description_md": forms.Textarea(attrs={"rows": 5}),
+            "description_md": MarkdownTextarea(attrs={"rows": 5}),
             "due_date": forms.DateInput(attrs={"type": "date"}),
         }
         help_texts = {
@@ -287,8 +288,8 @@ class UpdateForm(forms.ModelForm):
             "blockers_md": "Optional. Markdown.",
         }
         widgets = {
-            "body_md": forms.Textarea(attrs={"rows": 10}),
-            "blockers_md": forms.Textarea(attrs={"rows": 3}),
+            "body_md": MarkdownTextarea(attrs={"rows": 10}),
+            "blockers_md": MarkdownTextarea(attrs={"rows": 3}),
             "work_date": forms.DateInput(attrs={"type": "date"}),
             "regression_reason": forms.Textarea(attrs={"rows": 2}),
         }
@@ -401,7 +402,7 @@ class SubtaskForm(forms.ModelForm):
         model = Subtask
         fields = ["title", "guidance_md", "order"]
         widgets = {
-            "guidance_md": forms.Textarea(
+            "guidance_md": MarkdownTextarea(
                 attrs={
                     "rows": 4,
                     "placeholder": "What needs doing, and any tips: files to touch, "
@@ -425,7 +426,7 @@ class SubtaskCompletionForm(forms.ModelForm):
         model = Subtask
         fields = ["completion_md"]
         widgets = {
-            "completion_md": forms.Textarea(
+            "completion_md": MarkdownTextarea(
                 attrs={
                     "rows": 6,
                     "autofocus": True,

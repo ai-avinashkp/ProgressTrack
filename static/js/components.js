@@ -90,6 +90,32 @@ document.addEventListener("alpine:init", function () {
     };
   });
 
+  /* Drag-and-drop screenshots onto the attach form. The <input type=file
+     multiple> underneath is the real control (and the no-JS fallback); this
+     only lets you drop files on it and shows what will be uploaded. */
+  Alpine.data("dropzone", function () {
+    return {
+      over: false,
+      chosen: "",
+      get zoneClass() { return this.over ? "dropzone is-over" : "dropzone"; },
+      enter: function (event) { event.preventDefault(); this.over = true; },
+      leave: function () { this.over = false; },
+      drop: function (event) {
+        event.preventDefault();
+        this.over = false;
+        var input = this.$refs.input;
+        input.files = event.dataTransfer.files;
+        this.describe();
+      },
+      describe: function () {
+        var names = Array.prototype.map.call(this.$refs.input.files, function (f) {
+          return f.name + " (" + Math.ceil(f.size / 1024) + " KB)";
+        });
+        this.chosen = names.length ? names.join(", ") : "";
+      },
+    };
+  });
+
   /* The button that opens a modal: dispatches open-modal with the target id
      once HTMX has swapped the content in (or straight away if it has none). */
   Alpine.data("modalTrigger", function () {

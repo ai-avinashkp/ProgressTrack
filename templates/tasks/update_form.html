@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block extra_head %}{% include "partials/_editor_assets.html" %}{% endblock %}
 {% block title %}{% if update %}Your draft{% else %}Write an update{% endif %} &middot; {{ task.title }}{% endblock %}
 
 {% block content %}
@@ -15,8 +16,12 @@
     </div>
   {% endif %}
 
-  <form method="post" novalidate>
+  {# editor.js saves this form as a draft every 30 s while it has unsaved changes. #}
+  <form method="post" novalidate data-autosave-url="{% url 'tasks:update_autosave' task.pk %}">
     {% csrf_token %}
+    <p class="help mt-0" data-autosave-status aria-live="polite">
+      {% if update %}Draft last saved {{ update.updated_at|date:"H:i" }}. {% endif %}Drafts save automatically every 30 seconds.
+    </p>
     {% include "partials/_form.html" %}
     <div class="row">
       {# The button pressed is the intent: drafts save freely, submitting runs every check. #}

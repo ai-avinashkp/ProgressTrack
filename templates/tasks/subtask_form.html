@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block extra_head %}{% include "partials/_editor_assets.html" %}{% endblock %}
 {% block title %}{% if subtask %}Edit brief{% else %}Add subtask{% endif %}{% endblock %}
 
 {% block content %}

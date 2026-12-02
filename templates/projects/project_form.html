@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block extra_head %}{% include "partials/_editor_assets.html" %}{% endblock %}
 {% block title %}{% if project %}Edit {{ project.code }}{% else %}New project{% endif %}{% endblock %}
 
 {% block content %}

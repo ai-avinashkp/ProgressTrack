@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import screenshot_views, update_views, views
+from . import editor_views, screenshot_views, update_views, views
 
 app_name = "tasks"
 
@@ -26,6 +26,8 @@ urlpatterns = [
     path("updates/<uuid:pk>/", update_views.update_detail, name="update_detail"),
     path("updates/<uuid:pk>/edit/", update_views.update_edit, name="update_edit"),
     path("updates/<uuid:pk>/discard/", update_views.update_discard, name="update_discard"),
+    path("<uuid:pk>/updates/autosave/", editor_views.update_autosave, name="update_autosave"),
+    path("markdown/preview/", editor_views.markdown_preview, name="markdown_preview"),
     # Screenshots — served only through the permission-checked view
     path("updates/<uuid:pk>/screenshots/", screenshot_views.attach_to_update, name="attach_update"),
     path(

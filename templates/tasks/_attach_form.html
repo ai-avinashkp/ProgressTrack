@@ -1,12 +1,22 @@
-{% comment %} Attach a screenshot. `action` is the attach URL; checks run server-side. {% endcomment %}
-<form method="post" action="{{ action }}" enctype="multipart/form-data" class="card mt-1 attach">
+{% comment %}
+Attach screenshots. A plain multi-file form; the "dropzone" component adds
+drag-and-drop on top. Every file is checked server-side (apps/tasks/screenshots.py).
+{% endcomment %}
+<form method="post" action="{{ action }}" enctype="multipart/form-data" class="card mt-1 attach"
+      x-data="dropzone">
   {% csrf_token %}
-  <div class="row">
-    <label class="sr-only" for="shot-image">Screenshot</label>
-    <input id="shot-image" type="file" name="image" accept="image/png,image/jpeg,image/webp" required>
+  <div class="dropzone" :class="zoneClass"
+       @dragover="enter" @dragenter="enter" @dragleave="leave" @drop="drop">
+    <p class="m-0"><strong>Drop screenshots here</strong> <span class="muted">or choose files</span></p>
+    <label class="sr-only" for="shot-image">Screenshots</label>
+    <input id="shot-image" type="file" name="image" multiple required x-ref="input" @change="describe"
+           accept="image/png,image/jpeg,image/webp">
+    <p class="small muted m-0" x-text="chosen" aria-live="polite"></p>
+  </div>
+  <div class="row mt-1">
     <label class="sr-only" for="shot-caption">Caption</label>
-    <input id="shot-caption" type="text" name="caption" maxlength="255" placeholder="Caption (optional)">
+    <input id="shot-caption" type="text" name="caption" maxlength="255" placeholder="Caption (optional, applies to each file)" class="grow">
     <button type="submit" class="ghost">Attach</button>
   </div>
-  <p class="help mb-0">PNG, JPEG, or WebP; up to {{ max_mb }} MB. Location and camera details are stripped.</p>
+  <p class="help mb-0">PNG, JPEG, or WebP; up to {{ max_mb }} MB each. Location and camera details are stripped.</p>
 </form>

@@ -11,6 +11,7 @@ from django.utils.timezone import now
 
 from apps.accounts.models import User
 from apps.core import policy
+from apps.core.widgets import MarkdownTextarea
 
 from .models import ASSIGNABLE_STATUSES, Milestone, Project, ProjectRepository, ProjectRole
 from .repos import validate_branch_name, validate_repo_url
@@ -38,7 +39,7 @@ class ProjectForm(forms.ModelForm):
         model = Project
         fields = ["code", "name", "description_md", "start_date", "due_date"]
         widgets = {
-            "description_md": forms.Textarea(attrs={"rows": 6}),
+            "description_md": MarkdownTextarea(attrs={"rows": 6}),
             "start_date": forms.DateInput(attrs={"type": "date"}),
             "due_date": forms.DateInput(attrs={"type": "date"}),
             "code": forms.TextInput(attrs={"placeholder": "EPP-2026-014"}),

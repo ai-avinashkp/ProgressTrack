@@ -21,6 +21,7 @@ projects lead to their tasks, with breadcrumbs back up (partials/_breadcrumbs).
   {# components.js must register before Alpine starts, so it comes first. #}
   <script src="{% static 'js/components.js' %}" defer></script>
   <script src="{% static 'vendor/alpine-csp-3.14.8.min.js' %}" defer></script>
+  {% block extra_head %}{% endblock %}
 </head>
 {# Every HTMX request carries the CSRF token; Django rejects unsafe methods without it. #}
 <body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>

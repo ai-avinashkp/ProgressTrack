@@ -22,28 +22,36 @@ from .screenshots import attach, remove
 
 
 class AttachForm(forms.Form):
-    image = forms.FileField(label="Screenshot")
     caption = forms.CharField(max_length=255, required=False)
 
 
 def _attach(request, *, update=None, subtask=None, back):
-    form = AttachForm(request.POST, request.FILES)
-    if not form.is_valid():
+    """Attach every file in the upload. Each is checked on its own, so one bad
+    file is reported by name without losing the good ones."""
+    form = AttachForm(request.POST)
+    files = request.FILES.getlist("image")
+    if not files or not form.is_valid():
         messages.error(request, "Choose an image file to attach.")
         return redirect(back)
-    try:
-        attach(
-            form.cleaned_data["image"],
-            request.user,
-            update=update,
-            subtask=subtask,
-            caption=form.cleaned_data["caption"],
-            request=request,
-        )
-    except ValidationError as exc:
-        messages.error(request, " ".join(exc.messages))
-    else:
-        messages.success(request, "Screenshot attached.")
+
+    attached = 0
+    for upload in files:
+        try:
+            attach(
+                upload,
+                request.user,
+                update=update,
+                subtask=subtask,
+                caption=form.cleaned_data["caption"],
+                request=request,
+            )
+        except ValidationError as exc:
+            # The name is the uploader's; it is only echoed back, escaped, to them.
+            messages.error(request, f"{upload.name}: {' '.join(exc.messages)}")
+        else:
+            attached += 1
+    if attached:
+        messages.success(request, f"Attached {attached} screenshot{'' if attached == 1 else 's'}.")
     return redirect(back)
 
 

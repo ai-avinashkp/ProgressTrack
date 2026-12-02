@@ -383,9 +383,9 @@ The centerpiece feature.
 - [x] `Screenshot` model — UUID filename via `screenshot_upload_path`, thumbnail, dimensions, `byte_size`, `checksum_sha256`, `order`, `is_processed`; partial unique constraint for per-update dedupe — *Phase 2*
 - [x] Markdown pipeline: `markdown-it-py` (`html=False`, tables/strikethrough/tasklists) → `nh3` allowlist → every `*_html` field, rendered on save by `MarkdownFieldsMixin`; existing rows re-rendered by data migrations
 - [x] Block `javascript:` and `data:` URI schemes in links and images (links https/http/mailto; images site-relative only)
-- [ ] Vendor **EasyMDE** (JS + CSS) into `static/vendor/`; `<textarea>` fallback when JS is off
-- [ ] Editor: live preview, toolbar, fullscreen, HTMX autosave-as-draft every 30s
-- [ ] Drag-and-drop screenshot zone (Alpine) with client-side preview, reorder, caption, remove
+- [x] Vendor **EasyMDE 2.18.0** (JS + CSS) into `static/vendor/` — no CDN fonts or dictionaries; plain `<textarea>` fallback when JS is off; loaded only on pages with a Markdown field
+- [x] Editor: toolbar, live and side-by-side preview **rendered by the server sanitizer** (so preview = stored HTML), autosave-as-draft every 30 s while dirty (never submits), unsaved-changes warning. Fixed on the way: a POST from the "new update" page after autosave created the draft now writes into it instead of being redirected away
+- [x] Drag-and-drop zone (Alpine `dropzone`) over a multi-file input; each file checked on its own, bad ones reported by name. *Deviation:* no client-side image preview (a `blob:` URL would need a CSP exception) and no drag-to-reorder — files keep upload order
 - [x] Upload validation (`apps/tasks/screenshots.py`): size checked first, **magic-byte sniff** (browser `Content-Type` and extension ignored), `Pillow.verify()` + format must match the sniff, ≤5 MB, ≤4096×4096, decompression bombs refused
 - [x] **EXIF/GPS stripped at upload** — re-encoded from pixels, orientation applied first (pulled forward from Phase 8; thumbnails stay in Phase 8)
 - [x] Per-update (and per-subtask) dedupe on SHA-256 of the original bytes
@@ -403,9 +403,11 @@ The centerpiece feature.
 - [x] **Drafts are private to their author** — administrators included — in both `can_view_update` and `visible_to()`. One open draft per person per task (partial unique constraint); "Write an update" reopens it. Fixed: the task page listed `task.updates` unnarrowed
 - [x] Update timeline on the task detail page: author, work date, submitted time, hours, progress delta, regression reason, blockers, rendered Markdown; update permalink page
 - [x] Screenshot gallery + lightbox (Alpine `lightbox`; plain links without JS) on the timeline, the compose page, and the subtask write-up page; attach/remove (remove confirmed, drafts and workable subtasks only)
-- [ ] Tests: XSS corpus against the sanitizer; EXE-bytes-named-`.png` rejected; oversized rejected; each submission check
+- [x] Tests: XSS corpus against the sanitizer; EXE-bytes-named-`.png` rejected; oversized rejected; each submission check
 
-**Done when:** an employee can write a Markdown update with screenshots, and the XSS corpus test passes clean.
+**Done when:** ✅ an employee can write a Markdown update with screenshots, and the XSS corpus test
+passes clean. 737 tests; `policy.py` 100%. The JavaScript (editor, autosave, drop zone, lightbox) is
+covered server-side only — no browser test harness yet (Phase 10).
 
 ---
 

@@ -277,6 +277,23 @@ main:focus { outline: none; }
             color: #f2f4f8; cursor: zoom-out; }
 .lightbox img { max-width: 100%; max-height: 85vh; border-radius: 8px; }
 .attach input[type=file] { flex: 1; min-width: 12rem; }
+.dropzone { border: 2px dashed var(--line); border-radius: 12px; padding: 1rem; display: grid;
+            gap: .5rem; background: var(--bg); transition: border-color .15s ease, background .15s ease; }
+.dropzone.is-over { border-color: var(--accent); background: var(--raised); }
+
+/* ---- Markdown editor (EasyMDE), themed with our tokens ---------------- */
+.EasyMDEContainer .CodeMirror { background: var(--bg); color: var(--fg); border: 1px solid var(--edge);
+                                border-radius: 0 0 10px 10px; font: inherit; }
+.EasyMDEContainer .CodeMirror-cursor { border-left-color: var(--fg); }
+.editor-toolbar { background: var(--surface); border: 1px solid var(--edge); border-bottom: 0;
+                  border-radius: 10px 10px 0 0; opacity: 1; }
+.editor-toolbar button.md-btn { width: auto; padding: 0 .55rem; color: var(--fg); background: none;
+                                box-shadow: none; font-size: .82rem; font-weight: 600; border: 1px solid transparent; }
+.editor-toolbar button.md-btn:hover, .editor-toolbar button.md-btn.active {
+  background: var(--raised); border-color: var(--edge); }
+.editor-toolbar i.separator { border-left-color: var(--line); border-right-color: transparent; }
+.editor-preview, .editor-preview-side { background: var(--surface); color: var(--fg); }
+.editor-statusbar { color: var(--muted); }
 
 /* ---- Dashboard -------------------------------------------------------- */
 a.stat-link { color: var(--fg); text-decoration: none; display: block; }

@@ -97,10 +97,12 @@ def _compose(request, task, update):
 @require_http_methods(["GET", "POST"])
 def update_create(request, task):
     draft = open_draft(task, request.user)
-    if draft is not None:
+    if draft is not None and request.method == "GET":
         # One draft per person per task: keep writing the one you started.
         return redirect("tasks:update_edit", pk=draft.pk)
-    return _compose(request, task, None)
+    # A POST lands here after autosave has already created the draft from this
+    # page: write into that draft rather than redirecting the POST away.
+    return _compose(request, task, draft)
 
 
 @login_required
